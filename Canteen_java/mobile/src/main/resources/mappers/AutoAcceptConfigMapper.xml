@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo03.mapper.AutoAcceptConfigMapper">
+
+    <!-- 结果映射 -->
+    <resultMap id="BaseResultMap" type="com.example.demo03.entity.AutoAcceptConfig">
+        <id column="id" property="id" />
+        <result column="window_id" property="windowId" />
+        <result column="enabled" property="enabled" />
+        <result column="default_estimated_time" property="defaultEstimatedTime" />
+        <result column="auto_accept_delay" property="autoAcceptDelay" />
+        <result column="created_at" property="createdAt" />
+        <result column="updated_at" property="updatedAt" />
+    </resultMap>
+
+    <!-- 基础字段列表 -->
+    <sql id="Base_Column_List">
+        id, window_id, enabled, default_estimated_time, auto_accept_delay, created_at, updated_at
+    </sql>
+
+    <!-- 批量查询指定窗口的配置 -->
+    <select id="selectByWindowIds" resultMap="BaseResultMap">
+        SELECT 
+        <include refid="Base_Column_List" />
+        FROM auto_accept_config
+        WHERE window_id IN
+        <foreach collection="windowIds" item="windowId" open="(" separator="," close=")">
+            #{windowId}
+        </foreach>
+    </select>
+
+    <!-- 插入或更新配置 -->
+    <insert id="insertOrUpdateConfig" parameterType="com.example.demo03.entity.AutoAcceptConfig">
+        INSERT INTO auto_accept_config (
+            window_id, 
+            enabled, 
+            default_estimated_time, 
+            auto_accept_delay,
+            created_at,
+            updated_at
+        ) VALUES (
+            #{windowId}, 
+            #{enabled}, 
+            #{defaultEstimatedTime}, 
+            #{autoAcceptDelay},
+            NOW(),
+            NOW()
+        )
+        ON DUPLICATE KEY UPDATE 
+            enabled = VALUES(enabled),
+            default_estimated_time = VALUES(default_estimated_time),
+            auto_accept_delay = VALUES(auto_accept_delay),
+            updated_at = NOW()
+    </insert>
+
+    <!-- 批量插入或更新配置 -->
+    <insert id="batchInsertOrUpdate" parameterType="java.util.List">
+        INSERT INTO auto_accept_config (
+            window_id, 
+            enabled, 
+            default_estimated_time, 
+            auto_accept_delay,
+            created_at,
+            updated_at
+        ) VALUES
+        <foreach collection="list" item="config" separator=",">
+        (
+            #{config.windowId}, 
+            #{config.enabled}, 
+            #{config.defaultEstimatedTime}, 
+            #{config.autoAcceptDelay},
+            NOW(),
+            NOW()
+        )
+        </foreach>
+        ON DUPLICATE KEY UPDATE 
+            enabled = VALUES(enabled),
+            default_estimated_time = VALUES(default_estimated_time),
+            auto_accept_delay = VALUES(auto_accept_delay),
+            updated_at = NOW()
+    </insert>
+
+    <!-- 根据条件查询配置 -->
+    <select id="selectByCondition" resultMap="BaseResultMap">
+        SELECT 
+        <include refid="Base_Column_List" />
+        FROM auto_accept_config
+        <where>
+            <if test="windowId != null">
+                AND window_id = #{windowId}
+            </if>
+            <if test="enabled != null">
+                AND enabled = #{enabled}
+            </if>
+        </where>
+        ORDER BY window_id ASC
+    </select>
+
+    <!-- 统计启用自动接单的窗口数量 -->
+    <select id="countEnabledWindows" resultType="int">
+        SELECT COUNT(*) FROM auto_accept_config WHERE enabled = 1
+    </select>
+
+    <!-- 清理无效配置（窗口不存在） -->
+    <delete id="deleteInvalidConfigs">
+        DELETE FROM auto_accept_config 
+        WHERE window_id NOT IN (
+            SELECT id FROM windows WHERE status != 'deleted'
+        )
+    </delete>
+
+    <!-- 重置所有窗口的自动接单状态为禁用 -->
+    <update id="disableAllAutoAccept">
+        UPDATE auto_accept_config SET enabled = 0, updated_at = NOW()
+    </update>
+
+</mapper> 

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CORS测试页面</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; }
+        .test-section { margin: 20px 0; padding: 20px; border: 1px solid #ddd; border-radius: 8px; }
+        button { padding: 10px 20px; margin: 10px; cursor: pointer; }
+        .success { background-color: #d4edda; border-color: #c3e6cb; color: #155724; }
+        .error { background-color: #f8d7da; border-color: #f5c6cb; color: #721c24; }
+        pre { background: #f8f9fa; padding: 10px; border-radius: 4px; overflow: auto; }
+    </style>
+</head>
+<body>
+    <h1>🌐 CORS跨域测试页面</h1>
+    <p>当前页面运行在: <strong id="currentOrigin"></strong></p>
+    <p>后端服务地址: <strong>http://localhost:8081</strong></p>
+
+    <div class="test-section">
+        <h3>📋 测试1: 获取通知列表 (GET请求)</h3>
+        <button onclick="testGetNotifications()">测试GET请求</button>
+        <div id="getResult"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>📢 测试2: 创建系统广播 (POST请求)</h3>
+        <button onclick="testCreateBroadcast()">测试POST请求</button>
+        <div id="postResult"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>🔧 测试3: OPTIONS预检请求</h3>
+        <button onclick="testOptionsRequest()">测试OPTIONS请求</button>
+        <div id="optionsResult"></div>
+    </div>
+
+    <script>
+        // 显示当前页面的Origin
+        document.getElementById('currentOrigin').textContent = window.location.origin;
+
+        const API_BASE = 'http://localhost:8081';
+
+        function showResult(elementId, success, message, data = null) {
+            const element = document.getElementById(elementId);
+            element.className = success ? 'success' : 'error';
+            element.innerHTML = `
+                <p><strong>${success ? '✅ 成功' : '❌ 失败'}:</strong> ${message}</p>
+                ${data ? `<pre>${JSON.stringify(data, null, 2)}</pre>` : ''}
+            `;
+        }
+
+        async function testGetNotifications() {
+            try {
+                const response = await fetch(`${API_BASE}/admin/notifications/recent?userType=admin&limit=3`, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                const result = await response.json();
+                showResult('getResult', true, 'GET请求成功', result);
+            } catch (error) {
+                showResult('getResult', false, `GET请求失败: ${error.message}`);
+            }
+        }
+
+        async function testCreateBroadcast() {
+            try {
+                const formData = new URLSearchParams({
+                    title: '测试通知' + Date.now(),
+                    content: '这是一条CORS测试通知',
+                    type: 'system',
+                    targetUserTypes: 'admin',
+                    priority: '2'
+                });
+
+                const response = await fetch(`${API_BASE}/admin/notifications/broadcast`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded'
+                    },
+                    body: formData
+                });
+                
+                const result = await response.json();
+                showResult('postResult', true, 'POST请求成功', result);
+            } catch (error) {
+                showResult('postResult', false, `POST请求失败: ${error.message}`);
+            }
+        }
+
+        async function testOptionsRequest() {
+            try {
+                const response = await fetch(`${API_BASE}/admin/notifications/broadcast`, {
+                    method: 'OPTIONS',
+                    headers: {
+                        'Origin': window.location.origin,
+                        'Access-Control-Request-Method': 'POST',
+                        'Access-Control-Request-Headers': 'Content-Type'
+                    }
+                });
+                
+                const headers = {};
+                for (let [key, value] of response.headers.entries()) {
+                    if (key.toLowerCase().includes('access-control')) {
+                        headers[key] = value;
+                    }
+                }
+                
+                showResult('optionsResult', true, 'OPTIONS请求成功', { 
+                    status: response.status,
+                    corsHeaders: headers
+                });
+            } catch (error) {
+                showResult('optionsResult', false, `OPTIONS请求失败: ${error.message}`);
+            }
+        }
+    </script>
+</body>
+</html> 

@@ -1,0 +1,474 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.NotificationsMapper">
+
+    <resultMap id="NotificationResultMap" type="com.example.demo01.dto.NotificationDTO">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="user_type" property="userType"/>
+        <result column="restaurant_id" property="restaurantId"/>
+        <result column="type" property="type"/>
+        <result column="status" property="status"/>
+        <result column="title" property="title"/>
+        <result column="content" property="content"/>
+        <result column="data" property="data"/>
+        <result column="image" property="image"/>
+        <result column="link_type" property="linkType"/>
+        <result column="link_id" property="linkId"/>
+        <result column="priority" property="priority"/>
+        <result column="is_read" property="isRead"/>
+        <result column="send_time" property="sendTime"/>
+        <result column="read_time" property="readTime"/>
+        <result column="created_at" property="createdAt"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, user_id, user_type, restaurant_id, type, status, title, content, data, image, 
+        link_type, link_id, priority, is_read, send_time, read_time, created_at
+    </sql>
+    
+    <sql id="Base_Where_Clause">
+        <where>
+            <if test="params.userId != null">
+                AND (user_id = #{params.userId} OR user_id IS NULL)
+            </if>
+            <if test="params.userType != null and params.userType != ''">
+                AND (user_type = #{params.userType} OR user_type IS NULL OR user_type = 'all')
+            </if>
+            <if test="params.restaurantId != null">
+                AND (restaurant_id = #{params.restaurantId} OR restaurant_id IS NULL)
+            </if>
+            <if test="params.type != null and params.type != ''">
+                AND type = #{params.type}
+            </if>
+            <if test="params.status != null and params.status != ''">
+                AND status = #{params.status}
+            </if>
+            <if test="params.isRead != null">
+                AND is_read = #{params.isRead}
+            </if>
+            <if test="params.priority != null">
+                AND priority = #{params.priority}
+            </if>
+            <if test="params.startDate != null and params.startDate != ''">
+                AND send_time >= #{params.startDate}
+            </if>
+            <if test="params.endDate != null and params.endDate != ''">
+                AND send_time &lt;= #{params.endDate}
+            </if>
+            <if test="params.keyword != null and params.keyword != ''">
+                AND (title LIKE CONCAT('%', #{params.keyword}, '%') 
+                     OR content LIKE CONCAT('%', #{params.keyword}, '%'))
+            </if>
+        </where>
+    </sql>
+
+    <sql id="Admin_Where_Clause">
+        <where>
+            <if test="params.userType != null and params.userType != ''">
+                AND user_type = #{params.userType}
+            </if>
+            <if test="params.restaurantId != null">
+                AND (restaurant_id = #{params.restaurantId} OR restaurant_id IS NULL)
+            </if>
+            <if test="params.type != null and params.type != ''">
+                AND type = #{params.type}
+            </if>
+            <if test="params.status != null and params.status != ''">
+                AND status = #{params.status}
+            </if>
+            <if test="params.isRead != null">
+                AND is_read = #{params.isRead}
+            </if>
+            <if test="params.priority != null">
+                AND priority = #{params.priority}
+            </if>
+            <if test="params.startDate != null and params.startDate != ''">
+                AND send_time >= #{params.startDate}
+            </if>
+            <if test="params.endDate != null and params.endDate != ''">
+                AND send_time &lt;= #{params.endDate}
+            </if>
+            <if test="params.keyword != null and params.keyword != ''">
+                AND (title LIKE CONCAT('%', #{params.keyword}, '%') 
+                     OR content LIKE CONCAT('%', #{params.keyword}, '%'))
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectNotificationList" resultMap="NotificationResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM notifications
+        <include refid="Base_Where_Clause"/>
+        ORDER BY 
+            priority DESC, 
+            send_time DESC
+        <if test="params.offset != null and params.limit != null">
+            LIMIT #{params.offset}, #{params.limit}
+        </if>
+    </select>
+
+    <select id="countNotifications" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM notifications
+        <include refid="Base_Where_Clause"/>
+    </select>
+
+    <select id="selectNotificationById" resultMap="NotificationResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM notifications
+        WHERE id = #{id}
+    </select>
+
+    <insert id="insertNotification" parameterType="com.example.demo01.dto.NotificationDTO" useGeneratedKeys="true" keyProperty="notification.id">
+        INSERT INTO notifications (
+            user_id, user_type, restaurant_id, type, status, title, content, data, image,
+            link_type, link_id, priority, is_read, send_time
+        ) VALUES (
+            #{notification.userId}, #{notification.userType}, #{notification.restaurantId}, #{notification.type}, 
+            #{notification.status}, #{notification.title}, #{notification.content}, 
+            #{notification.data}, #{notification.image}, #{notification.linkType}, 
+            #{notification.linkId}, #{notification.priority}, #{notification.isRead}, 
+            #{notification.sendTime}
+        )
+    </insert>
+
+    <insert id="batchInsertNotifications" parameterType="java.util.List">
+        INSERT INTO notifications (
+            user_id, user_type, restaurant_id, type, status, title, content, data, image,
+            link_type, link_id, priority, is_read, send_time
+        ) VALUES
+        <foreach collection="notifications" item="notification" separator=",">
+            (
+                #{notification.userId}, #{notification.userType}, #{notification.restaurantId}, #{notification.type}, 
+                #{notification.status}, #{notification.title}, #{notification.content}, 
+                #{notification.data}, #{notification.image}, #{notification.linkType}, 
+                #{notification.linkId}, #{notification.priority}, #{notification.isRead}, 
+                #{notification.sendTime}
+            )
+        </foreach>
+    </insert>
+
+    <update id="updateNotification" parameterType="com.example.demo01.dto.NotificationDTO">
+        UPDATE notifications
+        SET
+            <if test="notification.userType != null">user_type = #{notification.userType},</if>
+            <if test="notification.restaurantId != null">restaurant_id = #{notification.restaurantId},</if>
+            <if test="notification.type != null">type = #{notification.type},</if>
+            <if test="notification.status != null">status = #{notification.status},</if>
+            <if test="notification.title != null">title = #{notification.title},</if>
+            <if test="notification.content != null">content = #{notification.content},</if>
+            <if test="notification.data != null">data = #{notification.data},</if>
+            <if test="notification.image != null">image = #{notification.image},</if>
+            <if test="notification.linkType != null">link_type = #{notification.linkType},</if>
+            <if test="notification.linkId != null">link_id = #{notification.linkId},</if>
+            <if test="notification.priority != null">priority = #{notification.priority},</if>
+            <if test="notification.isRead != null">is_read = #{notification.isRead},</if>
+            <if test="notification.readTime != null">read_time = #{notification.readTime},</if>
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = #{notification.id}
+    </update>
+
+    <delete id="deleteNotificationById">
+        DELETE FROM notifications WHERE id = #{id}
+    </delete>
+
+    <delete id="batchDeleteNotifications">
+        DELETE FROM notifications 
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+    <update id="markNotificationAsRead">
+        UPDATE notifications 
+        SET is_read = 1, read_time = CURRENT_TIMESTAMP
+        WHERE id = #{id}
+        <if test="userId != null">
+            AND (user_id = #{userId} OR user_id IS NULL)
+        </if>
+    </update>
+
+    <update id="batchMarkAsRead">
+        UPDATE notifications 
+        SET is_read = 1, read_time = CURRENT_TIMESTAMP
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        <if test="userId != null">
+            AND (user_id = #{userId} OR user_id IS NULL)
+        </if>
+    </update>
+
+    <select id="getUnreadCount" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM notifications
+        WHERE is_read = 0
+        <if test="params.userId != null">
+            AND (user_id = #{params.userId} OR user_id IS NULL)
+        </if>
+        <if test="params.userType != null and params.userType != ''">
+            AND (user_type = #{params.userType} OR user_type IS NULL OR user_type = 'all')
+        </if>
+        <if test="params.restaurantId != null">
+            AND (restaurant_id = #{params.restaurantId} OR restaurant_id IS NULL)
+        </if>
+        <if test="params.type != null and params.type != ''">
+            AND type = #{params.type}
+        </if>
+        AND status = 'published'
+    </select>
+
+    <select id="selectRecentNotifications" resultMap="NotificationResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM notifications
+        <include refid="Base_Where_Clause"/>
+        AND status = 'published'
+        ORDER BY send_time DESC
+        <if test="params.limit != null">
+            LIMIT #{params.limit}
+        </if>
+    </select>
+
+    <select id="selectUnreadNotifications" resultMap="NotificationResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM notifications
+        WHERE is_read = 0
+        <if test="params.userId != null">
+            AND (user_id = #{params.userId} OR user_id IS NULL)
+        </if>
+        <if test="params.userType != null and params.userType != ''">
+            AND (user_type = #{params.userType} OR user_type IS NULL OR user_type = 'all')
+        </if>
+        <if test="params.restaurantId != null">
+            AND (restaurant_id = #{params.restaurantId} OR restaurant_id IS NULL)
+        </if>
+        <if test="params.type != null and params.type != ''">
+            AND type = #{params.type}
+        </if>
+        AND status = 'published'
+        ORDER BY priority DESC, send_time DESC
+        <if test="params.limit != null">
+            LIMIT #{params.limit}
+        </if>
+    </select>
+
+    <update id="publishNotification">
+        UPDATE notifications 
+        SET status = 'published', send_time = CURRENT_TIMESTAMP
+        WHERE id = #{id}
+    </update>
+
+    <update id="archiveNotification">
+        UPDATE notifications 
+        SET status = 'archived'
+        WHERE id = #{id}
+    </update>
+
+    <select id="selectSystemAnnouncements" resultMap="NotificationResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM notifications
+        WHERE status = 'published'
+        <if test="params.type != null and params.type != ''">
+            AND type = #{params.type}
+        </if>
+        <if test="params.userType != null and params.userType != ''">
+            AND (user_type = #{params.userType} OR user_type IS NULL OR user_type = 'all')
+        </if>
+        <if test="params.restaurantId != null">
+            AND (restaurant_id = #{params.restaurantId} OR restaurant_id IS NULL)
+        </if>
+        <if test="params.sticky != null and params.sticky == true">
+            AND priority >= 3
+        </if>
+        ORDER BY priority DESC, send_time DESC
+        <if test="params.limit != null">
+            LIMIT #{params.limit}
+        </if>
+    </select>
+
+    <select id="selectAllNotificationsForAdmin" resultMap="NotificationResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM notifications
+        <include refid="Admin_Where_Clause"/>
+        ORDER BY priority DESC, send_time DESC
+        <if test="params.offset != null and params.limit != null">
+            LIMIT #{params.offset}, #{params.limit}
+        </if>
+    </select>
+
+    <select id="countAllNotificationsForAdmin" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM notifications
+        <include refid="Admin_Where_Clause"/>
+    </select>
+
+    <select id="countNotificationsByType" resultType="java.util.Map">
+        SELECT 
+            type,
+            COUNT(*) as count
+        FROM notifications
+        <where>
+            <if test="params.userType != null and params.userType != ''">
+                AND (user_type = #{params.userType} OR user_type IS NULL OR user_type = 'all')
+            </if>
+            <if test="params.status != null and params.status != ''">
+                AND status = #{params.status}
+            </if>
+        </where>
+        GROUP BY type
+    </select>
+
+    <select id="countNotificationsByUserType" resultType="java.util.Map">
+        SELECT 
+            COALESCE(user_type, 'all') as userType,
+            COUNT(*) as count
+        FROM notifications
+        <where>
+            <if test="params.type != null and params.type != ''">
+                AND type = #{params.type}
+            </if>
+            <if test="params.status != null and params.status != ''">
+                AND status = #{params.status}
+            </if>
+        </where>
+        GROUP BY user_type
+    </select>
+
+    <select id="countNotificationsByStatus" resultType="java.util.Map">
+        SELECT 
+            status,
+            COUNT(*) as count
+        FROM notifications
+        <where>
+            <if test="params.userType != null and params.userType != ''">
+                AND (user_type = #{params.userType} OR user_type IS NULL OR user_type = 'all')
+            </if>
+            <if test="params.type != null and params.type != ''">
+                AND type = #{params.type}
+            </if>
+        </where>
+        GROUP BY status
+    </select>
+
+    <update id="batchUpdateNotificationStatus">
+        UPDATE notifications 
+        SET status = #{status}
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <insert id="insertNotificationFromTemplate" parameterType="map">
+        INSERT INTO notifications (
+            user_id, user_type, type, status, title, content, data, image,
+            link_type, link_id, priority, is_read, send_time
+        )
+        SELECT 
+            #{notification.userId}, 
+            #{notification.userType}, 
+            t.type,
+            COALESCE(#{notification.status}, 'published'),
+            REPLACE(REPLACE(REPLACE(t.title_template, '{window_name}', COALESCE(#{variables.window_name}, '')), '{order_no}', COALESCE(#{variables.order_no}, '')), '{timeout_minutes}', COALESCE(#{variables.timeout_minutes}, '')),
+            REPLACE(REPLACE(REPLACE(t.content_template, '{window_name}', COALESCE(#{variables.window_name}, '')), '{order_no}', COALESCE(#{variables.order_no}, '')), '{timeout_minutes}', COALESCE(#{variables.timeout_minutes}, '')),
+            #{notification.data},
+            #{notification.image},
+            #{notification.linkType},
+            #{notification.linkId},
+            COALESCE(#{notification.priority}, t.default_priority),
+            COALESCE(#{notification.isRead}, 0),
+            COALESCE(#{notification.sendTime}, CURRENT_TIMESTAMP)
+        FROM notification_templates t
+        WHERE t.template_key = #{templateKey} AND t.is_active = 1
+    </insert>
+
+    <select id="selectNotificationTemplates" resultType="java.util.Map">
+        SELECT id, template_key, name, type, user_type, title_template, content_template, 
+               default_priority, variables, is_active, created_at, updated_at
+        FROM notification_templates
+        WHERE is_active = 1
+        <if test="type != null and type != ''">
+            AND type = #{type}
+        </if>
+        <if test="userType != null and userType != ''">
+            AND (user_type = #{userType} OR user_type = 'all')
+        </if>
+        ORDER BY type, name
+    </select>
+
+    <select id="selectNotificationTemplateByKey" resultType="java.util.Map">
+        SELECT id, template_key, name, type, user_type, title_template, content_template, 
+               default_priority, variables, is_active, created_at, updated_at
+        FROM notification_templates
+        WHERE template_key = #{templateKey} AND is_active = 1
+    </select>
+
+    <select id="selectUserNotificationSettings" resultType="java.util.Map">
+        SELECT notification_type, is_enabled, push_enabled, sound_enabled, 
+               vibration_enabled, time_range_start, time_range_end
+        FROM user_notification_settings
+        WHERE user_id = #{userId} AND user_type = #{userType}
+    </select>
+
+    <insert id="updateUserNotificationSettings">
+        INSERT INTO user_notification_settings (
+            user_id, user_type, notification_type, is_enabled, push_enabled, 
+            sound_enabled, vibration_enabled, time_range_start, time_range_end
+        ) VALUES
+        <foreach collection="settings" item="setting" separator=",">
+            (
+                #{userId}, #{userType}, #{setting.type}, #{setting.enabled}, 
+                #{setting.pushEnabled}, #{setting.soundEnabled}, #{setting.vibrationEnabled},
+                #{setting.timeStart}, #{setting.timeEnd}
+            )
+        </foreach>
+        ON DUPLICATE KEY UPDATE
+            is_enabled = VALUES(is_enabled),
+            push_enabled = VALUES(push_enabled),
+            sound_enabled = VALUES(sound_enabled),
+            vibration_enabled = VALUES(vibration_enabled),
+            time_range_start = VALUES(time_range_start),
+            time_range_end = VALUES(time_range_end),
+            updated_at = CURRENT_TIMESTAMP
+    </insert>
+
+    <select id="existsNotificationById" resultType="boolean">
+        SELECT COUNT(*) > 0
+        FROM notifications
+        WHERE id = #{id}
+    </select>
+
+    <delete id="cleanupExpiredNotifications">
+        DELETE FROM notifications 
+        WHERE status = 'archived' 
+        AND created_at &lt; #{beforeDate}
+    </delete>
+
+    <!-- 批量发布通知 -->
+    <update id="batchPublishNotifications">
+        UPDATE notifications 
+        SET status = 'published', send_time = CURRENT_TIMESTAMP
+        WHERE id IN
+        <foreach collection="list" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        AND status = 'draft'
+    </update>
+
+    <!-- 批量归档通知 -->
+    <update id="batchArchiveNotifications">
+        UPDATE notifications 
+        SET status = 'archived'
+        WHERE id IN
+        <foreach collection="list" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        AND status IN ('published', 'draft')
+    </update>
+
+</mapper>

@@ -1,0 +1,670 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo03.mapper.ReviewMapper">
+
+    <!-- 通用结果映射 -->
+    <resultMap id="BaseResultMap" type="com.example.demo03.entity.Review">
+        <id column="id" property="id" />
+        <result column="user_id" property="userId" />
+        <result column="user_type" property="userType" />
+        <result column="order_id" property="orderId" />
+        <result column="dish_id" property="dishId" />
+        <result column="restaurant_id" property="restaurantId" />
+        <result column="window_id" property="windowId" />
+        <result column="type" property="type" />
+        <result column="rating" property="rating" />
+        <result column="taste_rating" property="tasteRating" />
+        <result column="service_rating" property="serviceRating" />
+        <result column="speed_rating" property="speedRating" />
+        <result column="environment_rating" property="environmentRating" />
+        <result column="content" property="content" />
+        <result column="images" property="images" />
+        <result column="tags" property="tags" />
+        <result column="like_count" property="likeCount" />
+        <result column="reply_count" property="replyCount" />
+        <result column="is_anonymous" property="isAnonymous" />
+        <result column="status" property="status" />
+        <result column="created_at" property="createdAt" />
+        <result column="updated_at" property="updatedAt" />
+    </resultMap>
+
+    <!-- 详细评价结果映射（包含关联信息） -->
+    <resultMap id="DetailResultMap" type="map">
+        <id column="id" property="id" />
+        <result column="user_id" property="userId" />
+        <result column="user_type" property="userType" />
+        <result column="order_id" property="orderId" />
+        <result column="dish_id" property="dishId" />
+        <result column="restaurant_id" property="restaurantId" />
+        <result column="window_id" property="windowId" />
+        <result column="type" property="type" />
+        <result column="rating" property="rating" />
+        <result column="taste_rating" property="tasteRating" />
+        <result column="service_rating" property="serviceRating" />
+        <result column="speed_rating" property="speedRating" />
+        <result column="environment_rating" property="environmentRating" />
+        <result column="content" property="content" />
+        <result column="images" property="images" />
+        <result column="tags" property="tags" />
+        <result column="like_count" property="likeCount" />
+        <result column="reply_count" property="replyCount" />
+        <result column="is_anonymous" property="isAnonymous" />
+        <result column="status" property="status" />
+        <result column="created_at" property="createdAt" />
+        <result column="updated_at" property="updatedAt" />
+        <!-- 关联信息 -->
+        <result column="user_name" property="userName" />
+        <result column="user_avatar" property="userAvatar" />
+        <result column="dish_name" property="dishName" />
+        <result column="dish_image" property="dishImage" />
+        <result column="window_name" property="windowName" />
+        <result column="restaurant_name" property="restaurantName" />
+        <result column="order_total_amount" property="orderTotalAmount" />
+        <result column="has_reply" property="hasReply" />
+        <!-- 回复信息 -->
+        <result column="merchant_reply" property="merchantReply" />
+        <result column="merchant_reply_time" property="merchantReplyTime" />
+        <result column="reply_user_name" property="replyUserName" />
+        <result column="reply_user_type" property="replyUserType" />
+    </resultMap>
+
+    <!-- 分页查询窗口评价列表 -->
+    <select id="selectWindowReviewPage" resultMap="DetailResultMap">
+        SELECT 
+            r.id, r.user_id, r.user_type, COALESCE(o.order_no, r.order_id) as order_id, r.dish_id,
+            r.restaurant_id, r.window_id, r.type,
+            r.rating, r.taste_rating, r.service_rating, r.speed_rating, r.environment_rating,
+            r.content, r.images, r.tags, r.like_count, r.reply_count,
+            r.is_anonymous, r.status, r.created_at, r.updated_at,
+            COALESCE(cu.real_name, cu.username) as user_name,
+            cu.avatar as user_avatar,
+            d.name as dish_name,
+            d.image as dish_image,
+            w.name as window_name,
+            rest.name as restaurant_name,
+            o.total_amount as order_total_amount,
+            CASE WHEN rr.id IS NOT NULL THEN 1 ELSE 0 END as has_reply,
+            rr.content as merchant_reply,
+            rr.created_at as merchant_reply_time,
+            CASE 
+                WHEN rr.user_type = 'campus' THEN COALESCE(cu_reply.real_name, cu_reply.username)
+                WHEN rr.user_type = 'window_staff' THEN wsu.real_name
+                WHEN rr.user_type = 'admin' THEN au.real_name
+                ELSE '未知用户'
+            END as reply_user_name,
+            rr.user_type as reply_user_type
+        FROM reviews r
+        LEFT JOIN campus_users cu ON r.user_id = cu.id AND r.user_type = 'campus'
+        LEFT JOIN dishes d ON r.dish_id = d.id
+        LEFT JOIN windows w ON r.window_id = w.id
+        LEFT JOIN restaurants rest ON r.restaurant_id = rest.id
+        LEFT JOIN orders o ON r.order_id = o.id
+        LEFT JOIN review_replies rr ON r.id = rr.review_id AND rr.status = 'normal' AND rr.parent_id IS NULL
+        LEFT JOIN campus_users cu_reply ON rr.user_id = cu_reply.id AND rr.user_type = 'campus'
+        LEFT JOIN window_staff_users wsu ON rr.user_id = wsu.id AND rr.user_type = 'window_staff'
+        LEFT JOIN admin_users au ON rr.user_id = au.id AND rr.user_type = 'admin'
+        WHERE r.window_id = #{windowId}
+        AND r.status != 'deleted'
+        <if test="params.rating != null">
+            AND r.rating = #{params.rating}
+        </if>
+        <if test="params.minRating != null">
+            AND r.rating &gt;= #{params.minRating}
+        </if>
+        <if test="params.maxRating != null">
+            AND r.rating &lt;= #{params.maxRating}
+        </if>
+        <if test="params.type != null and params.type != ''">
+            AND r.type = #{params.type}
+        </if>
+        <if test="params.hasReply != null">
+            <if test="params.hasReply == true">
+                AND rr.id IS NOT NULL
+            </if>
+            <if test="params.hasReply == false">
+                AND rr.id IS NULL
+            </if>
+        </if>
+        <if test="params.dateStart != null and params.dateStart != ''">
+            AND DATE(r.created_at) &gt;= #{params.dateStart}
+        </if>
+        <if test="params.dateEnd != null and params.dateEnd != ''">
+            AND DATE(r.created_at) &lt;= #{params.dateEnd}
+        </if>
+        <if test="params.keyword != null and params.keyword != ''">
+            AND (r.content LIKE CONCAT('%', #{params.keyword}, '%') 
+                 OR d.name LIKE CONCAT('%', #{params.keyword}, '%'))
+        </if>
+        ORDER BY r.created_at DESC
+    </select>
+
+    <!-- 分页查询餐厅评价列表 -->
+    <select id="selectRestaurantReviewPage" resultMap="DetailResultMap">
+        SELECT 
+            r.id, r.user_id, r.user_type, r.order_id, r.dish_id,
+            r.restaurant_id, r.window_id, r.type,
+            r.rating, r.taste_rating, r.service_rating, r.speed_rating, r.environment_rating,
+            r.content, r.images, r.tags, r.like_count, r.reply_count,
+            r.is_anonymous, r.status, r.created_at, r.updated_at,
+            COALESCE(cu.real_name, cu.username) as user_name,
+            cu.avatar as user_avatar,
+            d.name as dish_name,
+            d.image as dish_image,
+            w.name as window_name,
+            rest.name as restaurant_name,
+            o.total_amount as order_total_amount,
+            CASE WHEN rr.id IS NOT NULL THEN 1 ELSE 0 END as has_reply
+        FROM reviews r
+        LEFT JOIN campus_users cu ON r.user_id = cu.id AND r.user_type = 'campus'
+        LEFT JOIN dishes d ON r.dish_id = d.id
+        LEFT JOIN windows w ON r.window_id = w.id
+        LEFT JOIN restaurants rest ON r.restaurant_id = rest.id
+        LEFT JOIN orders o ON r.order_id = o.id
+        LEFT JOIN review_replies rr ON r.id = rr.review_id AND rr.status = 'normal' AND rr.parent_id IS NULL
+        WHERE r.restaurant_id = #{restaurantId}
+        AND r.status != 'deleted'
+        <if test="params.rating != null">
+            AND r.rating = #{params.rating}
+        </if>
+        <if test="params.minRating != null">
+            AND r.rating &gt;= #{params.minRating}
+        </if>
+        <if test="params.maxRating != null">
+            AND r.rating &lt;= #{params.maxRating}
+        </if>
+        <if test="params.type != null and params.type != ''">
+            AND r.type = #{params.type}
+        </if>
+        <if test="params.hasReply != null">
+            <if test="params.hasReply">
+                AND rr.id IS NOT NULL
+            </if>
+            <if test="!params.hasReply">
+                AND rr.id IS NULL
+            </if>
+        </if>
+        <if test="params.dateStart != null and params.dateStart != ''">
+            AND DATE(r.created_at) &gt;= #{params.dateStart}
+        </if>
+        <if test="params.dateEnd != null and params.dateEnd != ''">
+            AND DATE(r.created_at) &lt;= #{params.dateEnd}
+        </if>
+        <if test="params.keyword != null and params.keyword != ''">
+            AND (r.content LIKE CONCAT('%', #{params.keyword}, '%') 
+                 OR d.name LIKE CONCAT('%', #{params.keyword}, '%'))
+        </if>
+        <if test="params.windowId != null">
+            AND r.window_id = #{params.windowId}
+        </if>
+        ORDER BY r.created_at DESC
+    </select>
+
+    <!-- 获取评价详情 -->
+    <select id="selectReviewDetailById" resultMap="DetailResultMap">
+        SELECT 
+            r.id, r.user_id, r.user_type, COALESCE(o.order_no, r.order_id) as order_id, r.dish_id,
+            r.restaurant_id, r.window_id, r.type,
+            r.rating, r.taste_rating, r.service_rating, r.speed_rating, r.environment_rating,
+            r.content, r.images, r.tags, r.like_count, r.reply_count,
+            r.is_anonymous, r.status, r.created_at, r.updated_at,
+            COALESCE(cu.real_name, cu.username) as user_name,
+            cu.avatar as user_avatar,
+            d.name as dish_name,
+            d.image as dish_image,
+            w.name as window_name,
+            rest.name as restaurant_name,
+            o.total_amount as order_total_amount,
+            CASE WHEN rr.id IS NOT NULL THEN 1 ELSE 0 END as has_reply,
+            rr.content as merchant_reply,
+            rr.created_at as merchant_reply_time,
+            CASE 
+                WHEN rr.user_type = 'campus' THEN COALESCE(cu_reply.real_name, cu_reply.username)
+                WHEN rr.user_type = 'window_staff' THEN wsu.real_name
+                WHEN rr.user_type = 'admin' THEN au.real_name
+                ELSE '未知用户'
+            END as reply_user_name,
+            rr.user_type as reply_user_type
+        FROM reviews r
+        LEFT JOIN campus_users cu ON r.user_id = cu.id AND r.user_type = 'campus'
+        LEFT JOIN dishes d ON r.dish_id = d.id
+        LEFT JOIN windows w ON r.window_id = w.id
+        LEFT JOIN restaurants rest ON r.restaurant_id = rest.id
+        LEFT JOIN orders o ON r.order_id = o.id
+        LEFT JOIN review_replies rr ON r.id = rr.review_id AND rr.status = 'normal' AND rr.parent_id IS NULL
+        LEFT JOIN campus_users cu_reply ON rr.user_id = cu_reply.id AND rr.user_type = 'campus'
+        LEFT JOIN window_staff_users wsu ON rr.user_id = wsu.id AND rr.user_type = 'window_staff'
+        LEFT JOIN admin_users au ON rr.user_id = au.id AND rr.user_type = 'admin'
+        WHERE r.id = #{reviewId}
+        AND r.status != 'deleted'
+    </select>
+
+    <!-- 获取窗口评价统计 -->
+    <select id="selectWindowReviewStats" resultType="map">
+        SELECT 
+            COUNT(*) as totalReviews,
+            COALESCE(AVG(rating), 0) as avgRating,
+            COUNT(CASE WHEN rating >= 4 THEN 1 END) as positiveReviews,
+            COUNT(CASE WHEN rating &lt;= 2 THEN 1 END) as negativeReviews,
+            COUNT(CASE WHEN reply_count > 0 THEN 1 END) as repliedReviews,
+            COUNT(CASE WHEN reply_count = 0 THEN 1 END) as unrepliedReviews,
+            COUNT(CASE WHEN type = 'order' THEN 1 END) as orderReviews,
+            COUNT(CASE WHEN type = 'dish' THEN 1 END) as dishReviews,
+            COALESCE(AVG(taste_rating), 0) as avgTasteRating,
+            COALESCE(AVG(service_rating), 0) as avgServiceRating,
+            COALESCE(AVG(speed_rating), 0) as avgSpeedRating,
+            COALESCE(AVG(environment_rating), 0) as avgEnvironmentRating,
+            CASE 
+                WHEN COUNT(*) > 0 THEN ROUND((COUNT(CASE WHEN rating >= 4 THEN 1 END) * 100.0 / COUNT(*)), 1)
+                ELSE 0 
+            END as positiveRate
+        FROM reviews
+        WHERE window_id = #{windowId}
+        AND status != 'deleted'
+        <if test="dateStart != null and dateStart != ''">
+            AND DATE(created_at) >= #{dateStart}
+        </if>
+        <if test="dateEnd != null and dateEnd != ''">
+            AND DATE(created_at) &lt;= #{dateEnd}
+        </if>
+    </select>
+
+    <!-- 获取餐厅评价统计 -->
+    <select id="selectRestaurantReviewStats" resultType="map">
+        SELECT 
+            COUNT(*) as total_reviews,
+            COALESCE(AVG(rating), 0) as avg_rating,
+            COUNT(CASE WHEN rating >= 4 THEN 1 END) as positive_reviews,
+            COUNT(CASE WHEN rating &lt;= 2 THEN 1 END) as negative_reviews,
+            COUNT(CASE WHEN reply_count > 0 THEN 1 END) as replied_reviews,
+            COUNT(CASE WHEN reply_count = 0 THEN 1 END) as unreplied_reviews,
+            COUNT(CASE WHEN type = 'order' THEN 1 END) as order_reviews,
+            COUNT(CASE WHEN type = 'dish' THEN 1 END) as dish_reviews,
+            COALESCE(AVG(taste_rating), 0) as avg_taste_rating,
+            COALESCE(AVG(service_rating), 0) as avg_service_rating,
+            COALESCE(AVG(speed_rating), 0) as avg_speed_rating,
+            COALESCE(AVG(environment_rating), 0) as avg_environment_rating
+        FROM reviews
+        WHERE restaurant_id = #{restaurantId}
+        AND status != 'deleted'
+        <if test="dateStart != null and dateStart != ''">
+            AND DATE(created_at) >= #{dateStart}
+        </if>
+        <if test="dateEnd != null and dateEnd != ''">
+            AND DATE(created_at) &lt;= #{dateEnd}
+        </if>
+    </select>
+
+    <!-- 获取窗口评分分布 -->
+    <select id="selectWindowRatingDistribution" resultType="map">
+        SELECT 
+            FLOOR(rating) as rating,
+            COUNT(*) as count
+        FROM reviews
+        WHERE window_id = #{windowId}
+        AND status != 'deleted'
+        <if test="dateStart != null and dateStart != ''">
+            AND DATE(created_at) >= #{dateStart}
+        </if>
+        <if test="dateEnd != null and dateEnd != ''">
+            AND DATE(created_at) &lt;= #{dateEnd}
+        </if>
+        GROUP BY FLOOR(rating)
+        ORDER BY rating DESC
+    </select>
+
+    <!-- 获取餐厅评分分布 -->
+    <select id="selectRestaurantRatingDistribution" resultType="map">
+        SELECT 
+            FLOOR(rating) as rating,
+            COUNT(*) as count
+        FROM reviews
+        WHERE restaurant_id = #{restaurantId}
+        AND status != 'deleted'
+        <if test="dateStart != null and dateStart != ''">
+            AND DATE(created_at) >= #{dateStart}
+        </if>
+        <if test="dateEnd != null and dateEnd != ''">
+            AND DATE(created_at) &lt;= #{dateEnd}
+        </if>
+        GROUP BY FLOOR(rating)
+        ORDER BY rating DESC
+    </select>
+
+    <!-- 获取热门评价标签 -->
+    <select id="selectPopularTags" resultType="map">
+        SELECT 
+            tag_name as name,
+            COUNT(*) as count
+        FROM (
+            SELECT 
+                JSON_UNQUOTE(JSON_EXTRACT(tags, CONCAT('$[', numbers.n, ']'))) as tag_name
+            FROM reviews
+            CROSS JOIN (
+                SELECT 0 as n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4
+                UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9
+            ) numbers
+            WHERE tags IS NOT NULL 
+            AND tags != '[]'
+            AND tags != 'null'
+            AND JSON_EXTRACT(tags, CONCAT('$[', numbers.n, ']')) IS NOT NULL
+            AND status != 'deleted'
+            <if test="windowId != null">
+                AND window_id = #{windowId}
+            </if>
+            <if test="restaurantId != null">
+                AND restaurant_id = #{restaurantId}
+            </if>
+        ) tag_data
+        WHERE tag_name IS NOT NULL 
+        AND tag_name != 'null'
+        AND tag_name != ''
+        GROUP BY tag_name
+        ORDER BY count DESC
+        <if test="limit != null">
+            LIMIT #{limit}
+        </if>
+    </select>
+
+    <!-- 隐藏评价 -->
+    <update id="hideReview">
+        UPDATE reviews
+        SET status = 'hidden',
+            updated_at = NOW()
+        WHERE id = #{reviewId}
+    </update>
+
+    <!-- 增加回复数量 -->
+    <update id="incrementReplyCount">
+        UPDATE reviews
+        SET reply_count = reply_count + 1,
+            updated_at = NOW()
+        WHERE id = #{reviewId}
+    </update>
+
+    <!-- 减少回复数量 -->
+    <update id="decrementReplyCount">
+        UPDATE reviews
+        SET reply_count = GREATEST(reply_count - 1, 0),
+            updated_at = NOW()
+        WHERE id = #{reviewId}
+    </update>
+
+    <!-- 检查评价是否属于指定窗口 -->
+    <select id="checkReviewBelongsToWindow" resultType="boolean">
+        SELECT COUNT(*) > 0
+        FROM reviews
+        WHERE id = #{reviewId}
+        AND window_id = #{windowId}
+        AND status != 'deleted'
+    </select>
+
+    <!-- 检查评价是否属于指定餐厅 -->
+    <select id="checkReviewBelongsToRestaurant" resultType="boolean">
+        SELECT COUNT(*) > 0
+        FROM reviews
+        WHERE id = #{reviewId}
+        AND restaurant_id = #{restaurantId}
+        AND status != 'deleted'
+    </select>
+
+    <!-- 搜索评价 -->
+    <select id="searchWindowReviews" resultMap="DetailResultMap">
+        SELECT 
+            r.id, r.user_id, r.user_type, r.order_id, r.dish_id,
+            r.restaurant_id, r.window_id, r.type,
+            r.rating, r.taste_rating, r.service_rating, r.speed_rating, r.environment_rating,
+            r.content, r.images, r.tags, r.like_count, r.reply_count,
+            r.is_anonymous, r.status, r.created_at, r.updated_at,
+            COALESCE(cu.real_name, cu.username) as user_name,
+            cu.avatar as user_avatar,
+            d.name as dish_name,
+            d.image as dish_image,
+            w.name as window_name,
+            rest.name as restaurant_name,
+            o.total_amount as order_total_amount,
+            CASE WHEN rr.id IS NOT NULL THEN 1 ELSE 0 END as has_reply
+        FROM reviews r
+        LEFT JOIN campus_users cu ON r.user_id = cu.id AND r.user_type = 'campus'
+        LEFT JOIN dishes d ON r.dish_id = d.id
+        LEFT JOIN windows w ON r.window_id = w.id
+        LEFT JOIN restaurants rest ON r.restaurant_id = rest.id
+        LEFT JOIN orders o ON r.order_id = o.id
+        LEFT JOIN review_replies rr ON r.id = rr.review_id AND rr.status = 'normal' AND rr.parent_id IS NULL
+        WHERE r.status != 'deleted'
+        <if test="windowId != null">
+            AND r.window_id = #{windowId}
+        </if>
+        <if test="restaurantId != null">
+            AND r.restaurant_id = #{restaurantId}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (r.content LIKE CONCAT('%', #{keyword}, '%') 
+                 OR d.name LIKE CONCAT('%', #{keyword}, '%')
+                 OR COALESCE(cu.real_name, cu.username) LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY r.created_at DESC
+    </select>
+
+    <!-- 获取未回复的评价 -->
+    <select id="selectUnrepliedReviews" resultMap="DetailResultMap">
+        SELECT 
+            r.id, r.user_id, r.user_type, r.order_id, r.dish_id,
+            r.restaurant_id, r.window_id, r.type,
+            r.rating, r.taste_rating, r.service_rating, r.speed_rating, r.environment_rating,
+            r.content, r.images, r.tags, r.like_count, r.reply_count,
+            r.is_anonymous, r.status, r.created_at, r.updated_at,
+            COALESCE(cu.real_name, cu.username) as user_name,
+            cu.avatar as user_avatar,
+            d.name as dish_name,
+            d.image as dish_image,
+            w.name as window_name,
+            rest.name as restaurant_name,
+            o.total_amount as order_total_amount,
+            0 as has_reply
+        FROM reviews r
+        LEFT JOIN campus_users cu ON r.user_id = cu.id AND r.user_type = 'campus'
+        LEFT JOIN dishes d ON r.dish_id = d.id
+        LEFT JOIN windows w ON r.window_id = w.id
+        LEFT JOIN restaurants rest ON r.restaurant_id = rest.id
+        LEFT JOIN orders o ON r.order_id = o.id
+        WHERE r.status != 'deleted'
+        AND r.reply_count = 0
+        <if test="windowId != null">
+            AND r.window_id = #{windowId}
+        </if>
+        <if test="restaurantId != null">
+            AND r.restaurant_id = #{restaurantId}
+        </if>
+        ORDER BY r.created_at DESC
+    </select>
+
+    <!-- 获取最新评价 -->
+    <select id="selectLatestReviews" resultMap="DetailResultMap">
+        SELECT 
+            r.id, r.user_id, r.user_type, r.order_id, r.dish_id,
+            r.restaurant_id, r.window_id, r.type,
+            r.rating, r.taste_rating, r.service_rating, r.speed_rating, r.environment_rating,
+            r.content, r.images, r.tags, r.like_count, r.reply_count,
+            r.is_anonymous, r.status, r.created_at, r.updated_at,
+            COALESCE(cu.real_name, cu.username) as user_name,
+            cu.avatar as user_avatar,
+            d.name as dish_name,
+            d.image as dish_image,
+            w.name as window_name,
+            rest.name as restaurant_name,
+            o.total_amount as order_total_amount,
+            CASE WHEN rr.id IS NOT NULL THEN 1 ELSE 0 END as has_reply
+        FROM reviews r
+        LEFT JOIN campus_users cu ON r.user_id = cu.id AND r.user_type = 'campus'
+        LEFT JOIN dishes d ON r.dish_id = d.id
+        LEFT JOIN windows w ON r.window_id = w.id
+        LEFT JOIN restaurants rest ON r.restaurant_id = rest.id
+        LEFT JOIN orders o ON r.order_id = o.id
+        LEFT JOIN review_replies rr ON r.id = rr.review_id AND rr.status = 'normal' AND rr.parent_id IS NULL
+        WHERE r.status != 'deleted'
+        <if test="windowId != null">
+            AND r.window_id = #{windowId}
+        </if>
+        <if test="restaurantId != null">
+            AND r.restaurant_id = #{restaurantId}
+        </if>
+        ORDER BY r.created_at DESC
+        <if test="limit != null">
+            LIMIT #{limit}
+        </if>
+    </select>
+
+    <!-- 获取差评列表 -->
+    <select id="selectNegativeReviews" resultMap="DetailResultMap">
+        SELECT 
+            r.id, r.user_id, r.user_type, r.order_id, r.dish_id,
+            r.restaurant_id, r.window_id, r.type,
+            r.rating, r.taste_rating, r.service_rating, r.speed_rating, r.environment_rating,
+            r.content, r.images, r.tags, r.like_count, r.reply_count,
+            r.is_anonymous, r.status, r.created_at, r.updated_at,
+            COALESCE(cu.real_name, cu.username) as user_name,
+            cu.avatar as user_avatar,
+            d.name as dish_name,
+            d.image as dish_image,
+            w.name as window_name,
+            rest.name as restaurant_name,
+            o.total_amount as order_total_amount,
+            CASE WHEN rr.id IS NOT NULL THEN 1 ELSE 0 END as has_reply
+        FROM reviews r
+        LEFT JOIN campus_users cu ON r.user_id = cu.id AND r.user_type = 'campus'
+        LEFT JOIN dishes d ON r.dish_id = d.id
+        LEFT JOIN windows w ON r.window_id = w.id
+        LEFT JOIN restaurants rest ON r.restaurant_id = rest.id
+        LEFT JOIN orders o ON r.order_id = o.id
+        LEFT JOIN review_replies rr ON r.id = rr.review_id AND rr.status = 'normal' AND rr.parent_id IS NULL
+        WHERE r.status != 'deleted'
+        AND r.rating &lt;= #{ratingThreshold}
+        <if test="windowId != null">
+            AND r.window_id = #{windowId}
+        </if>
+        <if test="restaurantId != null">
+            AND r.restaurant_id = #{restaurantId}
+        </if>
+        ORDER BY r.created_at DESC
+    </select>
+
+    <!-- 获取菜品相关评价 -->
+    <select id="selectReviewsByDish" resultMap="DetailResultMap">
+        SELECT 
+            r.id, r.user_id, r.user_type, r.order_id, r.dish_id,
+            r.restaurant_id, r.window_id, r.type,
+            r.rating, r.taste_rating, r.service_rating, r.speed_rating, r.environment_rating,
+            r.content, r.images, r.tags, r.like_count, r.reply_count,
+            r.is_anonymous, r.status, r.created_at, r.updated_at,
+            COALESCE(cu.real_name, cu.username) as user_name,
+            cu.avatar as user_avatar,
+            d.name as dish_name,
+            d.image as dish_image,
+            w.name as window_name,
+            rest.name as restaurant_name,
+            o.total_amount as order_total_amount,
+            CASE WHEN rr.id IS NOT NULL THEN 1 ELSE 0 END as has_reply
+        FROM reviews r
+        LEFT JOIN campus_users cu ON r.user_id = cu.id AND r.user_type = 'campus'
+        LEFT JOIN dishes d ON r.dish_id = d.id
+        LEFT JOIN windows w ON r.window_id = w.id
+        LEFT JOIN restaurants rest ON r.restaurant_id = rest.id
+        LEFT JOIN orders o ON r.order_id = o.id
+        LEFT JOIN review_replies rr ON r.id = rr.review_id AND rr.status = 'normal' AND rr.parent_id IS NULL
+        WHERE r.status != 'deleted'
+        AND r.dish_id = #{dishId}
+        <if test="windowId != null">
+            AND r.window_id = #{windowId}
+        </if>
+        ORDER BY r.created_at DESC
+        <if test="limit != null">
+            LIMIT #{limit}
+        </if>
+    </select>
+
+    <!-- 获取订单相关评价 -->
+    <select id="selectReviewsByOrder" resultMap="DetailResultMap">
+        SELECT 
+            r.id, r.user_id, r.user_type, r.order_id, r.dish_id,
+            r.restaurant_id, r.window_id, r.type,
+            r.rating, r.taste_rating, r.service_rating, r.speed_rating, r.environment_rating,
+            r.content, r.images, r.tags, r.like_count, r.reply_count,
+            r.is_anonymous, r.status, r.created_at, r.updated_at,
+            COALESCE(cu.real_name, cu.username) as user_name,
+            cu.avatar as user_avatar,
+            d.name as dish_name,
+            d.image as dish_image,
+            w.name as window_name,
+            rest.name as restaurant_name,
+            o.total_amount as order_total_amount,
+            CASE WHEN rr.id IS NOT NULL THEN 1 ELSE 0 END as has_reply
+        FROM reviews r
+        LEFT JOIN campus_users cu ON r.user_id = cu.id AND r.user_type = 'campus'
+        LEFT JOIN dishes d ON r.dish_id = d.id
+        LEFT JOIN windows w ON r.window_id = w.id
+        LEFT JOIN restaurants rest ON r.restaurant_id = rest.id
+        LEFT JOIN orders o ON r.order_id = o.id
+        LEFT JOIN review_replies rr ON r.id = rr.review_id AND rr.status = 'normal' AND rr.parent_id IS NULL
+        WHERE r.status != 'deleted'
+        AND r.order_id = #{orderId}
+        ORDER BY r.created_at DESC
+    </select>
+
+    <!-- 批量更新评价状态 -->
+    <update id="batchUpdateReviewStatus">
+        UPDATE reviews
+        SET status = #{status},
+            updated_at = #{updateTime}
+        WHERE id IN
+        <foreach collection="reviewIds" item="id" open="(" close=")" separator=",">
+            #{id}
+        </foreach>
+    </update>
+
+    <!-- 计算平均评分 -->
+    <select id="calculateAverageRating" resultType="java.math.BigDecimal">
+        SELECT COALESCE(AVG(rating), 0)
+        FROM reviews
+        WHERE status != 'deleted'
+        <if test="windowId != null">
+            AND window_id = #{windowId}
+        </if>
+        <if test="restaurantId != null">
+            AND restaurant_id = #{restaurantId}
+        </if>
+        <if test="dishId != null">
+            AND dish_id = #{dishId}
+        </if>
+        <if test="dateStart != null and dateStart != ''">
+            AND DATE(created_at) >= #{dateStart}
+        </if>
+        <if test="dateEnd != null and dateEnd != ''">
+            AND DATE(created_at) &lt;= #{dateEnd}
+        </if>
+    </select>
+
+    <!-- 获取评价趋势数据 -->
+    <select id="selectReviewTrends" resultType="map">
+        SELECT 
+            DATE(created_at) as date,
+            COUNT(*) as review_count,
+            AVG(rating) as avg_rating
+        FROM reviews
+        WHERE status != 'deleted'
+        <if test="windowId != null">
+            AND window_id = #{windowId}
+        </if>
+        <if test="restaurantId != null">
+            AND restaurant_id = #{restaurantId}
+        </if>
+        <if test="dateStart != null and dateStart != ''">
+            AND DATE(created_at) >= #{dateStart}
+        </if>
+        <if test="dateEnd != null and dateEnd != ''">
+            AND DATE(created_at) &lt;= #{dateEnd}
+        </if>
+        GROUP BY DATE(created_at)
+        ORDER BY date DESC
+    </select>
+
+</mapper> 

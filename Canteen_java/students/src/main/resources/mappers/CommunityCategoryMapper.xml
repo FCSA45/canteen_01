@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo02.mapper.CommunityCategoryMapper">
+
+    <!-- Result Map -->
+    <resultMap id="BaseResultMap" type="com.entity.community.CommunityCategory">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="name" property="name" jdbcType="VARCHAR"/>
+        <result column="description" property="description" jdbcType="VARCHAR"/>
+        <result column="icon" property="icon" jdbcType="VARCHAR"/>
+        <result column="color" property="color" jdbcType="VARCHAR"/>
+        <result column="parent_id" property="parentId" jdbcType="BIGINT"/>
+        <result column="sort" property="sort" jdbcType="INTEGER"/>
+        <result column="post_count" property="postCount" jdbcType="INTEGER"/>
+        <result column="status" property="status" jdbcType="BOOLEAN"/>
+        <result column="created_at" property="createdAt" jdbcType="TIMESTAMP"/>
+        <result column="updated_at" property="updatedAt" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- Base Columns -->
+    <sql id="Base_Column_List">
+        id, name, description, icon, color, parent_id, sort, post_count, status, created_at, updated_at
+    </sql>
+
+    <!-- Select all active categories -->
+    <select id="selectActiveCategories" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM community_categories
+        WHERE status = 1
+        ORDER BY sort ASC, created_at DESC
+    </select>
+
+    <!-- Select hot categories -->
+    <select id="selectHotCategories" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM community_categories
+        WHERE status = 1
+        ORDER BY post_count DESC, sort ASC
+        LIMIT #{limit}
+    </select>
+
+    <!-- Select category statistics -->
+    <select id="selectCategoryStats" parameterType="java.lang.Long" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM community_categories
+        WHERE id = #{categoryId} AND status = 1
+    </select>
+
+    <!-- Update post count -->
+    <update id="updatePostCount">
+        UPDATE community_categories
+        SET post_count = post_count + #{increment},
+            updated_at = NOW()
+        WHERE id = #{categoryId}
+    </update>
+
+</mapper>

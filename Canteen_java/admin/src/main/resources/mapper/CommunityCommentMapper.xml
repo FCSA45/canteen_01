@@ -1,0 +1,275 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.CommunityCommentMapper">
+
+    <!-- 分页查询评论列表（包含详细信息） -->
+    <select id="selectCommentsPageWithDetails" resultType="java.util.Map">
+        SELECT 
+            cc.id,
+            cc.post_id,
+            cc.user_id,
+            cc.identity_type,
+            cc.community_profile_id,
+            cc.parent_id,
+            cc.reply_to_user_id,
+            cc.content,
+            cc.content_type,
+            cc.images,
+            cc.like_count,
+            cc.reply_count,
+            cc.is_anonymous,
+            cc.is_author_reply,
+            cc.level,
+            cc.path,
+            cc.status,
+            cc.audit_status,
+            cc.audit_reason,
+            cc.audited_by,
+            cc.audited_at,
+            cc.created_at,
+            cc.updated_at,
+            -- 用户信息
+            u.nickname as user_name,
+            u.avatar as user_avatar,
+            u.real_name as user_real_name,
+            -- 帖子信息
+            cp.title as post_title,
+            cp.user_id as post_author_id,
+            -- 审核人信息
+            au.username as auditor_name,
+            -- 父评论信息
+            parent.content as parent_content,
+            parent.user_id as parent_user_id,
+            pu.nickname as parent_user_name
+        FROM community_comments cc
+        LEFT JOIN campus_users u ON cc.user_id = u.id
+        LEFT JOIN community_posts cp ON cc.post_id = cp.id
+        LEFT JOIN admin_users au ON cc.audited_by = au.id
+        LEFT JOIN community_comments parent ON cc.parent_id = parent.id
+        LEFT JOIN campus_users pu ON parent.user_id = pu.id
+        <where>
+            <if test="params.keyword != null and params.keyword != ''">
+                AND (cc.content LIKE CONCAT('%', #{params.keyword}, '%') 
+                     OR u.nickname LIKE CONCAT('%', #{params.keyword}, '%')
+                     OR cp.title LIKE CONCAT('%', #{params.keyword}, '%'))
+            </if>
+            <if test="params.postId != null">
+                AND cc.post_id = #{params.postId}
+            </if>
+            <if test="params.userId != null">
+                AND cc.user_id = #{params.userId}
+            </if>
+            <if test="params.auditStatus != null and params.auditStatus != ''">
+                AND cc.audit_status = #{params.auditStatus}
+            </if>
+            <if test="params.status != null and params.status != ''">
+                AND cc.status = #{params.status}
+            </if>
+            <if test="params.startTime != null and params.startTime != ''">
+                AND cc.created_at >= #{params.startTime}
+            </if>
+            <if test="params.endTime != null and params.endTime != ''">
+                AND cc.created_at &lt;= #{params.endTime}
+            </if>
+        </where>
+        ORDER BY cc.created_at DESC
+    </select>
+
+    <!-- 查询评论详情（包含详细信息） -->
+    <select id="selectCommentDetailWithDetails" resultType="java.util.Map">
+        SELECT 
+            cc.id,
+            cc.post_id,
+            cc.user_id,
+            cc.identity_type,
+            cc.community_profile_id,
+            cc.parent_id,
+            cc.reply_to_user_id,
+            cc.content,
+            cc.content_type,
+            cc.images,
+            cc.like_count,
+            cc.reply_count,
+            cc.is_anonymous,
+            cc.is_author_reply,
+            cc.level,
+            cc.path,
+            cc.status,
+            cc.audit_status,
+            cc.audit_reason,
+            cc.audited_by,
+            cc.audited_at,
+            cc.created_at,
+            cc.updated_at,
+            -- 用户信息
+            u.nickname as user_name,
+            u.avatar as user_avatar,
+            u.real_name as user_real_name,
+            u.phone as user_phone,
+            u.email as user_email,
+            -- 帖子信息
+            cp.title as post_title,
+            cp.content as post_content,
+            cp.user_id as post_author_id,
+            -- 审核人信息
+            au.username as auditor_name,
+            au.real_name as auditor_real_name,
+            -- 父评论信息
+            parent.content as parent_content,
+            parent.user_id as parent_user_id,
+            pu.nickname as parent_user_name,
+            -- 回复对象用户信息
+            ru.nickname as reply_to_user_name
+        FROM community_comments cc
+        LEFT JOIN campus_users u ON cc.user_id = u.id
+        LEFT JOIN community_posts cp ON cc.post_id = cp.id
+        LEFT JOIN admin_users au ON cc.audited_by = au.id
+        LEFT JOIN community_comments parent ON cc.parent_id = parent.id
+        LEFT JOIN campus_users pu ON parent.user_id = pu.id
+        LEFT JOIN campus_users ru ON cc.reply_to_user_id = ru.id
+        WHERE cc.id = #{commentId}
+    </select>
+
+    <!-- 批量更新审核状态 -->
+    <update id="batchUpdateAuditStatus">
+        UPDATE community_comments
+        SET audit_status = #{auditStatus},
+            audit_reason = #{auditReason},
+            audited_by = #{adminId},
+            audited_at = NOW(),
+            updated_at = NOW()
+        WHERE id IN
+        <foreach collection="commentIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <!-- 查询待审核评论 -->
+    <select id="selectPendingComments" resultType="java.util.Map">
+        SELECT 
+            cc.id,
+            cc.post_id,
+            cc.user_id,
+            cc.content,
+            cc.content_type,
+            cc.images,
+            cc.like_count,
+            cc.reply_count,
+            cc.status,
+            cc.audit_status,
+            cc.created_at,
+            -- 用户信息
+            u.nickname as user_name,
+            u.avatar as user_avatar,
+            -- 帖子信息
+            cp.title as post_title
+        FROM community_comments cc
+        LEFT JOIN campus_users u ON cc.user_id = u.id
+        LEFT JOIN community_posts cp ON cc.post_id = cp.id
+        WHERE cc.audit_status = 'pending'
+        <if test="params.keyword != null and params.keyword != ''">
+            AND (cc.content LIKE CONCAT('%', #{params.keyword}, '%') 
+                 OR u.nickname LIKE CONCAT('%', #{params.keyword}, '%')
+                 OR cp.title LIKE CONCAT('%', #{params.keyword}, '%'))
+        </if>
+        <if test="params.startTime != null and params.startTime != ''">
+            AND cc.created_at >= #{params.startTime}
+        </if>
+        <if test="params.endTime != null and params.endTime != ''">
+            AND cc.created_at &lt;= #{params.endTime}
+        </if>
+        ORDER BY cc.created_at ASC
+    </select>
+
+    <!-- 按状态统计评论数量 -->
+    <select id="countCommentsByStatus" resultType="java.util.Map">
+        SELECT 
+            COALESCE(cc.status, 'unknown') as status,
+            COALESCE(cc.audit_status, 'unknown') as audit_status,
+            COUNT(*) as count
+        FROM community_comments cc
+        WHERE cc.status != 'deleted'
+        GROUP BY cc.status, cc.audit_status
+    </select>
+
+    <!-- 按帖子统计评论数量 -->
+    <select id="countCommentsByPost" resultType="java.util.Map">
+        SELECT 
+            cc.post_id,
+            cp.title as post_title,
+            COUNT(*) as comment_count
+        FROM community_comments cc
+        LEFT JOIN community_posts cp ON cc.post_id = cp.id
+        WHERE cc.status = 'published' AND cc.audit_status = 'approved'
+        GROUP BY cc.post_id, cp.title
+        ORDER BY comment_count DESC
+        LIMIT 10
+    </select>
+
+    <!-- 按用户统计评论数量 -->
+    <select id="countCommentsByUser" resultType="java.util.Map">
+        SELECT 
+            cc.user_id,
+            u.nickname as user_name,
+            u.avatar as user_avatar,
+            COUNT(*) as comment_count
+        FROM community_comments cc
+        LEFT JOIN campus_users u ON cc.user_id = u.id
+        WHERE cc.status = 'published' AND cc.audit_status = 'approved'
+        GROUP BY cc.user_id, u.nickname, u.avatar
+        ORDER BY comment_count DESC
+        LIMIT 10
+    </select>
+
+    <!-- 按时间段统计评论数量 -->
+    <select id="countCommentsByDateRange" resultType="java.util.Map">
+        SELECT 
+            DATE(cc.created_at) as date,
+            COUNT(*) as count
+        FROM community_comments cc
+        WHERE cc.created_at >= #{startDate} 
+          AND cc.created_at &lt;= #{endDate}
+          AND cc.status != 'deleted'
+        GROUP BY DATE(cc.created_at)
+        ORDER BY date
+    </select>
+
+    <!-- 获取最近评论 -->
+    <select id="selectRecentComments" resultType="java.util.Map">
+        SELECT 
+            cc.id,
+            cc.post_id,
+            cc.user_id,
+            cc.content,
+            cc.status,
+            cc.audit_status,
+            cc.created_at,
+            u.nickname as user_name,
+            u.avatar as user_avatar,
+            cp.title as post_title
+        FROM community_comments cc
+        LEFT JOIN campus_users u ON cc.user_id = u.id
+        LEFT JOIN community_posts cp ON cc.post_id = cp.id
+        WHERE cc.status != 'deleted'
+        ORDER BY cc.created_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 查询用户在指定帖子下的评论 -->
+    <select id="selectUserCommentsInPost" resultType="java.util.Map">
+        SELECT 
+            cc.id,
+            cc.content,
+            cc.like_count,
+            cc.reply_count,
+            cc.status,
+            cc.audit_status,
+            cc.created_at
+        FROM community_comments cc
+        WHERE cc.user_id = #{userId} 
+          AND cc.post_id = #{postId}
+          AND cc.status != 'deleted'
+        ORDER BY cc.created_at DESC
+    </select>
+
+</mapper> 

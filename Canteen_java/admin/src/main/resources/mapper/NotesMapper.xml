@@ -1,0 +1,272 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.NotesMapper">
+
+    <!-- 基础字段映射 -->
+    <sql id="Base_Column_List">
+        id, user_id, user_type, title, content, category, priority, color, 
+        is_pinned, remind_time, is_reminded, status, completed_at, sort, tags, 
+        attachments, shared_with, last_modified_by, view_count, 
+        last_viewed_at, created_at, updated_at
+    </sql>
+
+    <!-- 可见性过滤条件：过滤掉昨日及之前完成的便签 -->
+    <sql id="Visibility_Filter">
+        AND (
+            status != 'completed' 
+            OR completed_at IS NULL 
+            OR DATE(completed_at) = CURDATE()
+        )
+    </sql>
+
+    <!-- 根据用户ID获取便签列表 -->
+    <select id="selectByUserId" resultType="com.entity.admin.AdminNote">
+        SELECT 
+            <include refid="Base_Column_List"/>
+        FROM admin_notes
+        WHERE user_id = #{userId} 
+        AND user_type = #{userType}
+        AND deleted_at IS NULL
+        AND status IN ('active', 'completed')
+        ORDER BY 
+            is_pinned DESC, 
+            sort DESC, 
+            priority DESC, 
+            updated_at DESC
+    </select>
+
+    <!-- 获取用户的置顶便签 -->
+    <select id="selectPinnedByUserId" resultType="com.entity.admin.AdminNote">
+        SELECT 
+            <include refid="Base_Column_List"/>
+        FROM admin_notes
+        WHERE user_id = #{userId} 
+        AND user_type = #{userType}
+        AND is_pinned = 1
+        AND deleted_at IS NULL
+        AND status IN ('active', 'completed')
+        ORDER BY 
+            sort DESC, 
+            priority DESC, 
+            updated_at DESC
+    </select>
+
+    <!-- 根据分类获取便签 -->
+    <select id="selectByCategory" resultType="com.entity.admin.AdminNote">
+        SELECT 
+            <include refid="Base_Column_List"/>
+        FROM admin_notes
+        WHERE user_id = #{userId} 
+        AND user_type = #{userType}
+        AND category = #{category}
+        AND deleted_at IS NULL
+        AND status IN ('active', 'completed')
+        ORDER BY 
+            is_pinned DESC, 
+            sort DESC, 
+            priority DESC, 
+            updated_at DESC
+    </select>
+
+    <!-- 根据ID和用户ID获取便签详情 -->
+    <select id="selectByIdAndUserId" resultType="com.entity.admin.AdminNote">
+        SELECT 
+            <include refid="Base_Column_List"/>
+        FROM admin_notes
+        WHERE id = #{id} 
+        AND user_id = #{userId}
+        AND deleted_at IS NULL
+    </select>
+
+    <!-- 更新便签状态 -->
+    <update id="updateStatus">
+        UPDATE admin_notes 
+        SET status = #{status}, 
+            updated_at = NOW()
+        WHERE id = #{id}
+        AND user_id = #{userId}
+        AND deleted_at IS NULL
+    </update>
+
+    <!-- 更新置顶状态 -->
+    <update id="updatePinned">
+        UPDATE admin_notes 
+        SET is_pinned = #{isPinned}, 
+            updated_at = NOW()
+        WHERE id = #{id}
+        AND user_id = #{userId}
+        AND deleted_at IS NULL
+    </update>
+
+    <!-- 更新查看次数和最后查看时间 -->
+    <update id="updateViewInfo">
+        UPDATE admin_notes 
+        SET view_count = view_count + 1,
+            last_viewed_at = NOW(),
+            updated_at = NOW()
+        WHERE id = #{id}
+        AND user_id = #{userId}
+        AND deleted_at IS NULL
+    </update>
+
+    <!-- 批量删除便签（软删除） -->
+    <update id="batchDelete">
+        UPDATE admin_notes 
+        SET deleted_at = NOW(), 
+            updated_at = NOW()
+        WHERE user_id = #{userId}
+        AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        AND deleted_at IS NULL
+    </update>
+
+    <!-- 获取需要提醒的便签 -->
+    <select id="selectRemindNotes" resultType="com.entity.admin.AdminNote">
+        SELECT 
+            <include refid="Base_Column_List"/>
+        FROM admin_notes
+        WHERE remind_time IS NOT NULL
+        AND remind_time &lt;= NOW()
+        AND is_reminded = 0
+        AND deleted_at IS NULL
+        AND status = 'active'
+        ORDER BY remind_time ASC
+        LIMIT 100
+    </select>
+
+    <!-- 标记提醒已处理 -->
+    <update id="markReminded">
+        UPDATE admin_notes 
+        SET is_reminded = 1,
+            updated_at = NOW()
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <!-- 获取用户便签统计信息 -->
+    <select id="getUserNoteStats" resultType="java.util.Map">
+        SELECT 
+            COUNT(*) as total_count,
+            SUM(CASE WHEN is_pinned = 1 THEN 1 ELSE 0 END) as pinned_count,
+            SUM(CASE WHEN category = 'important' THEN 1 ELSE 0 END) as important_count,
+            SUM(CASE WHEN category = 'reminder' THEN 1 ELSE 0 END) as reminder_count,
+            SUM(CASE WHEN category = 'todo' THEN 1 ELSE 0 END) as todo_count,
+            SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed_count
+        FROM admin_notes
+        WHERE user_id = #{userId} 
+        AND user_type = #{userType}
+        AND deleted_at IS NULL
+    </select>
+
+    <!-- 搜索便签 -->
+    <select id="searchNotes" resultType="com.entity.admin.AdminNote">
+        SELECT 
+            <include refid="Base_Column_List"/>
+        FROM admin_notes
+        WHERE user_id = #{userId} 
+        AND user_type = #{userType}
+        AND deleted_at IS NULL
+        AND status IN ('active', 'completed')
+        <if test="keyword != null and keyword != ''">
+            AND (
+                title LIKE CONCAT('%', #{keyword}, '%')
+                OR content LIKE CONCAT('%', #{keyword}, '%')
+                OR tags LIKE CONCAT('%', #{keyword}, '%')
+            )
+        </if>
+        <if test="category != null and category != ''">
+            AND category = #{category}
+        </if>
+        <if test="priority != null">
+            AND priority = #{priority}
+        </if>
+        ORDER BY 
+            is_pinned DESC, 
+            sort DESC, 
+            priority DESC, 
+            updated_at DESC
+        <if test="limit != null and limit > 0">
+            LIMIT #{limit}
+        </if>
+    </select>
+
+    <!-- 清理过期的已删除便签（物理删除） -->
+    <delete id="cleanupDeletedNotes">
+        DELETE FROM admin_notes 
+        WHERE deleted_at IS NOT NULL 
+        AND deleted_at &lt; DATE_SUB(NOW(), INTERVAL #{days} DAY)
+    </delete>
+
+    <!-- 获取可见的便签列表（过滤掉昨日及之前完成的便签） -->
+    <select id="selectVisibleNotes" resultType="com.entity.admin.AdminNote">
+        SELECT 
+            <include refid="Base_Column_List"/>
+        FROM admin_notes
+        WHERE user_id = #{userId} 
+        AND user_type = #{userType}
+        AND deleted_at IS NULL
+        AND status IN ('active', 'completed')
+        <include refid="Visibility_Filter"/>
+        ORDER BY 
+            is_pinned DESC, 
+            sort DESC, 
+            priority DESC, 
+            updated_at DESC
+    </select>
+
+    <!-- 获取可见的置顶便签（过滤掉昨日及之前完成的便签） -->
+    <select id="selectVisiblePinnedNotes" resultType="com.entity.admin.AdminNote">
+        SELECT 
+            <include refid="Base_Column_List"/>
+        FROM admin_notes
+        WHERE user_id = #{userId} 
+        AND user_type = #{userType}
+        AND is_pinned = 1
+        AND deleted_at IS NULL
+        AND status IN ('active', 'completed')
+        <include refid="Visibility_Filter"/>
+        ORDER BY 
+            sort DESC, 
+            priority DESC, 
+            updated_at DESC
+    </select>
+
+    <!-- 根据分类获取可见便签（过滤掉昨日及之前完成的便签） -->
+    <select id="selectVisibleNotesByCategory" resultType="com.entity.admin.AdminNote">
+        SELECT 
+            <include refid="Base_Column_List"/>
+        FROM admin_notes
+        WHERE user_id = #{userId} 
+        AND user_type = #{userType}
+        AND category = #{category}
+        AND deleted_at IS NULL
+        AND status IN ('active', 'completed')
+        <include refid="Visibility_Filter"/>
+        ORDER BY 
+            is_pinned DESC, 
+            sort DESC, 
+            priority DESC, 
+            updated_at DESC
+    </select>
+
+    <!-- 更新便签完成状态和完成时间 -->
+    <update id="updateStatusWithCompletedTime">
+        UPDATE admin_notes 
+        SET status = #{status},
+            <if test="completedAt != null">
+            completed_at = #{completedAt},
+            </if>
+            <if test="completedAt == null and status != 'completed'">
+            completed_at = NULL,
+            </if>
+            updated_at = NOW()
+        WHERE id = #{id}
+        AND user_id = #{userId}
+        AND deleted_at IS NULL
+    </update>
+
+</mapper> 

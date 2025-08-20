@@ -1,0 +1,310 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.CommunityReportMapper">
+
+    <!-- 分页查询举报列表（包含详细信息） -->
+    <select id="selectReportsPageWithDetails" resultType="java.util.Map">
+        SELECT 
+            cr.id,
+            cr.report_type,
+            cr.target_type,
+            cr.target_id,
+            cr.reporter_id,
+            cr.reason,
+            cr.description,
+            cr.evidence_urls,
+            cr.status,
+            cr.handle_result,
+            cr.handler_id,
+            cr.handle_time,
+            cr.created_at,
+            cr.updated_at,
+            -- 举报人信息
+            u.nickname as reporter_name,
+            u.avatar as reporter_avatar,
+            u.real_name as reporter_real_name,
+            -- 处理人信息
+            au.username as handler_name,
+            au.real_name as handler_real_name,
+            -- 被举报内容信息（根据target_type动态关联）
+            CASE 
+                WHEN cr.target_type = 'post' THEN cp.title
+                WHEN cr.target_type = 'comment' THEN LEFT(cc.content, 100)
+                WHEN cr.target_type = 'user' THEN tu.nickname
+                ELSE NULL
+            END as target_content,
+            CASE 
+                WHEN cr.target_type = 'post' THEN cp.user_id
+                WHEN cr.target_type = 'comment' THEN cc.user_id
+                WHEN cr.target_type = 'user' THEN tu.id
+                ELSE NULL
+            END as target_user_id,
+            CASE 
+                WHEN cr.target_type = 'post' THEN cpu.nickname
+                WHEN cr.target_type = 'comment' THEN ccu.nickname
+                WHEN cr.target_type = 'user' THEN tu.nickname
+                ELSE NULL
+            END as target_user_name
+        FROM community_reports cr
+        LEFT JOIN campus_users u ON cr.reporter_id = u.id
+        LEFT JOIN admin_users au ON cr.handler_id = au.id
+        -- 被举报帖子
+        LEFT JOIN community_posts cp ON cr.target_type = 'post' AND cr.target_id = cp.id
+        LEFT JOIN campus_users cpu ON cp.user_id = cpu.id
+        -- 被举报评论
+        LEFT JOIN community_comments cc ON cr.target_type = 'comment' AND cr.target_id = cc.id
+        LEFT JOIN campus_users ccu ON cc.user_id = ccu.id
+        -- 被举报用户
+        LEFT JOIN campus_users tu ON cr.target_type = 'user' AND cr.target_id = tu.id
+        <where>
+            <if test="params.keyword != null and params.keyword != ''">
+                AND (cr.reason LIKE CONCAT('%', #{params.keyword}, '%') 
+                     OR cr.description LIKE CONCAT('%', #{params.keyword}, '%')
+                     OR u.nickname LIKE CONCAT('%', #{params.keyword}, '%'))
+            </if>
+            <if test="params.reportType != null and params.reportType != ''">
+                AND cr.report_type = #{params.reportType}
+            </if>
+            <if test="params.targetType != null and params.targetType != ''">
+                AND cr.target_type = #{params.targetType}
+            </if>
+            <if test="params.status != null and params.status != ''">
+                AND cr.status = #{params.status}
+            </if>
+            <if test="params.reporterId != null">
+                AND cr.reporter_id = #{params.reporterId}
+            </if>
+            <if test="params.startTime != null and params.startTime != ''">
+                AND cr.created_at >= #{params.startTime}
+            </if>
+            <if test="params.endTime != null and params.endTime != ''">
+                AND cr.created_at &lt;= #{params.endTime}
+            </if>
+        </where>
+        ORDER BY cr.created_at DESC
+    </select>
+
+    <!-- 查询举报详情（包含详细信息） -->
+    <select id="selectReportDetailWithDetails" resultType="java.util.Map">
+        SELECT 
+            cr.id,
+            cr.report_type,
+            cr.target_type,
+            cr.target_id,
+            cr.reporter_id,
+            cr.reason,
+            cr.description,
+            cr.evidence_urls,
+            cr.status,
+            cr.handle_result,
+            cr.handler_id,
+            cr.handle_time,
+            cr.created_at,
+            cr.updated_at,
+            -- 举报人信息
+            u.nickname as reporter_name,
+            u.avatar as reporter_avatar,
+            u.real_name as reporter_real_name,
+            u.phone as reporter_phone,
+            u.email as reporter_email,
+            -- 处理人信息
+            au.username as handler_name,
+            au.real_name as handler_real_name,
+            -- 被举报帖子详情
+            cp.title as post_title,
+            cp.content as post_content,
+            cp.images as post_images,
+            cp.status as post_status,
+            cp.audit_status as post_audit_status,
+            cp.user_id as post_user_id,
+            cpu.nickname as post_user_name,
+            cpu.avatar as post_user_avatar,
+            -- 被举报评论详情
+            cc.content as comment_content,
+            cc.images as comment_images,
+            cc.status as comment_status,
+            cc.audit_status as comment_audit_status,
+            cc.user_id as comment_user_id,
+            ccu.nickname as comment_user_name,
+            ccu.avatar as comment_user_avatar,
+            -- 被举报用户详情
+            tu.nickname as target_user_name,
+            tu.avatar as target_user_avatar,
+            tu.real_name as target_user_real_name,
+            tu.status as target_user_status
+        FROM community_reports cr
+        LEFT JOIN campus_users u ON cr.reporter_id = u.id
+        LEFT JOIN admin_users au ON cr.handler_id = au.id
+        -- 被举报帖子
+        LEFT JOIN community_posts cp ON cr.target_type = 'post' AND cr.target_id = cp.id
+        LEFT JOIN campus_users cpu ON cp.user_id = cpu.id
+        -- 被举报评论
+        LEFT JOIN community_comments cc ON cr.target_type = 'comment' AND cr.target_id = cc.id
+        LEFT JOIN campus_users ccu ON cc.user_id = ccu.id
+        -- 被举报用户
+        LEFT JOIN campus_users tu ON cr.target_type = 'user' AND cr.target_id = tu.id
+        WHERE cr.id = #{reportId}
+    </select>
+
+    <!-- 批量更新处理状态 -->
+    <update id="batchUpdateStatus">
+        UPDATE community_reports
+        SET status = #{status},
+            handler_id = #{handlerId},
+            handle_result = #{handleResult},
+            handle_time = NOW(),
+            updated_at = NOW()
+        WHERE id IN
+        <foreach collection="reportIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <!-- 按状态统计举报数量 -->
+    <select id="countReportsByStatus" resultType="java.util.Map">
+        SELECT 
+            COALESCE(cr.status, 'unknown') as status,
+            COUNT(*) as count
+        FROM community_reports cr
+        GROUP BY cr.status
+    </select>
+
+    <!-- 按举报类型统计数量 -->
+    <select id="countReportsByType" resultType="java.util.Map">
+        SELECT 
+            COALESCE(cr.report_type, 'unknown') as report_type,
+            COUNT(*) as count
+        FROM community_reports cr
+        GROUP BY cr.report_type
+        ORDER BY count DESC
+    </select>
+
+    <!-- 按目标类型统计举报数量 -->
+    <select id="countReportsByTargetType" resultType="java.util.Map">
+        SELECT 
+            COALESCE(cr.target_type, 'unknown') as target_type,
+            COUNT(*) as count
+        FROM community_reports cr
+        GROUP BY cr.target_type
+        ORDER BY count DESC
+    </select>
+
+    <!-- 按时间段统计举报数量 -->
+    <select id="countReportsByDateRange" resultType="java.util.Map">
+        SELECT 
+            DATE(cr.created_at) as date,
+            COUNT(*) as count
+        FROM community_reports cr
+        WHERE cr.created_at >= #{startDate} 
+          AND cr.created_at &lt;= #{endDate}
+        GROUP BY DATE(cr.created_at)
+        ORDER BY date
+    </select>
+
+    <!-- 获取待处理举报 -->
+    <select id="selectPendingReports" resultType="java.util.Map">
+        SELECT 
+            cr.id,
+            cr.report_type,
+            cr.target_type,
+            cr.target_id,
+            cr.reporter_id,
+            cr.reason,
+            cr.description,
+            cr.status,
+            cr.created_at,
+            u.nickname as reporter_name,
+            u.avatar as reporter_avatar,
+            CASE 
+                WHEN cr.target_type = 'post' THEN cp.title
+                WHEN cr.target_type = 'comment' THEN LEFT(cc.content, 50)
+                WHEN cr.target_type = 'user' THEN tu.nickname
+                ELSE NULL
+            END as target_content
+        FROM community_reports cr
+        LEFT JOIN campus_users u ON cr.reporter_id = u.id
+        LEFT JOIN community_posts cp ON cr.target_type = 'post' AND cr.target_id = cp.id
+        LEFT JOIN community_comments cc ON cr.target_type = 'comment' AND cr.target_id = cc.id
+        LEFT JOIN campus_users tu ON cr.target_type = 'user' AND cr.target_id = tu.id
+        WHERE cr.status = 'pending'
+        ORDER BY cr.created_at ASC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 获取最近举报 -->
+    <select id="selectRecentReports" resultType="java.util.Map">
+        SELECT 
+            cr.id,
+            cr.report_type,
+            cr.target_type,
+            cr.reason,
+            cr.status,
+            cr.created_at,
+            u.nickname as reporter_name,
+            u.avatar as reporter_avatar
+        FROM community_reports cr
+        LEFT JOIN campus_users u ON cr.reporter_id = u.id
+        ORDER BY cr.created_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 查询用户举报历史 -->
+    <select id="selectUserReportHistory" resultType="java.util.Map">
+        SELECT 
+            cr.id,
+            cr.report_type,
+            cr.target_type,
+            cr.reason,
+            cr.status,
+            cr.handle_result,
+            cr.created_at,
+            cr.handle_time
+        FROM community_reports cr
+        WHERE cr.reporter_id = #{userId}
+        ORDER BY cr.created_at DESC
+    </select>
+
+    <!-- 查询被举报对象的举报统计 -->
+    <select id="countReportsByTarget" resultType="java.util.Map">
+        SELECT 
+            cr.target_type,
+            cr.target_id,
+            COUNT(*) as report_count,
+            SUM(CASE WHEN cr.status = 'resolved' THEN 1 ELSE 0 END) as resolved_count,
+            SUM(CASE WHEN cr.status = 'rejected' THEN 1 ELSE 0 END) as rejected_count
+        FROM community_reports cr
+        WHERE cr.target_type = #{targetType} AND cr.target_id = #{targetId}
+        GROUP BY cr.target_type, cr.target_id
+    </select>
+
+    <!-- 查询高频被举报内容 -->
+    <select id="selectFrequentlyReportedTargets" resultType="java.util.Map">
+        SELECT 
+            cr.target_type,
+            cr.target_id,
+            COUNT(*) as report_count,
+            CASE 
+                WHEN cr.target_type = 'post' THEN cp.title
+                WHEN cr.target_type = 'comment' THEN LEFT(cc.content, 100)
+                WHEN cr.target_type = 'user' THEN tu.nickname
+                ELSE NULL
+            END as target_content,
+            CASE 
+                WHEN cr.target_type = 'post' THEN cpu.nickname
+                WHEN cr.target_type = 'comment' THEN ccu.nickname
+                WHEN cr.target_type = 'user' THEN tu.nickname
+                ELSE NULL
+            END as target_user_name
+        FROM community_reports cr
+        LEFT JOIN community_posts cp ON cr.target_type = 'post' AND cr.target_id = cp.id
+        LEFT JOIN campus_users cpu ON cp.user_id = cpu.id
+        LEFT JOIN community_comments cc ON cr.target_type = 'comment' AND cr.target_id = cc.id
+        LEFT JOIN campus_users ccu ON cc.user_id = ccu.id
+        LEFT JOIN campus_users tu ON cr.target_type = 'user' AND cr.target_id = tu.id
+        GROUP BY cr.target_type, cr.target_id
+        HAVING COUNT(*) >= #{minReportCount}
+        ORDER BY report_count DESC
+        LIMIT #{limit}
+    </select>
+
+</mapper> 

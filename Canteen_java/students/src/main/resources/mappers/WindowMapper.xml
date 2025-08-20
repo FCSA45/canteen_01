@@ -1,0 +1,291 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo02.mapper.WindowMapper">
+
+    <resultMap id="BaseResultMap" type="com.example.demo02.dto.WindowDTO">
+        <id property="id" column="id" />
+        <result property="name" column="name" />
+        <result property="code" column="code" />
+        <result property="description" column="description" />
+        <result property="restaurantId" column="restaurant_id" />
+        <result property="floorId" column="floor_id" />
+        <result property="floorNumber" column="floor" />
+        <result property="position" column="position" />
+        <result property="type" column="window_type" />
+        <result property="capacity" column="capacity" />
+        <result property="currentCount" column="queue_count" />
+        <result property="status" column="status" />
+        <result property="businessHours" column="business_hours" />
+        <result property="rating" column="rating" />
+        <result property="ratingCount" column="rating_count" />
+        <result property="imageUrl" column="image" />
+        <result property="sort" column="sort" />
+        <result property="createdAt" column="created_at" />
+        <result property="updatedAt" column="updated_at" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, name, code, description, restaurant_id, floor_id, floor,
+        position, window_type, capacity, queue_count, status, business_hours,
+        rating, rating_count, image, sort, created_at, updated_at
+    </sql>
+
+    <!-- 获取所有窗口 -->
+    <select id="getAllWindows" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM windows
+        WHERE deleted_at IS NULL
+        ORDER BY restaurant_id ASC, floor ASC, sort ASC
+    </select>
+
+    <!-- 根据餐厅获取窗口 -->
+    <select id="getWindowsByRestaurant" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM windows
+        WHERE restaurant_id = #{restaurantId} AND deleted_at IS NULL
+        ORDER BY floor ASC, sort ASC
+    </select>
+
+    <!-- 根据楼层获取窗口 -->
+    <select id="getWindowsByFloor" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM windows
+        WHERE floor_id = #{floorId} AND deleted_at IS NULL
+        ORDER BY sort ASC
+    </select>
+
+    <!-- 根据餐厅和楼层获取窗口 -->
+    <select id="getWindowsByRestaurantAndFloor" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM windows
+        WHERE restaurant_id = #{restaurantId} AND floor = #{floorNumber} AND deleted_at IS NULL
+        ORDER BY sort ASC
+    </select>
+
+    <!-- 获取窗口详情 -->
+    <select id="getWindowById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM windows
+        WHERE id = #{windowId} AND deleted_at IS NULL
+    </select>
+
+    <!-- 根据状态获取窗口 -->
+    <select id="getWindowsByStatus" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM windows
+        WHERE status = #{status} AND deleted_at IS NULL
+        ORDER BY rating DESC
+    </select>
+
+    <!-- 根据类型获取窗口 -->
+    <select id="getWindowsByType" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM windows
+        WHERE window_type = #{type} 
+        <if test="restaurantId != null">
+            AND restaurant_id = #{restaurantId}
+        </if>
+        AND deleted_at IS NULL
+        ORDER BY rating DESC
+    </select>
+
+    <!-- 获取有菜品的窗口 -->
+    <select id="getWindowsWithDishes" resultMap="BaseResultMap">
+        SELECT DISTINCT w.*
+        FROM windows w
+        INNER JOIN dishes d ON w.id = d.main_window_id
+        <if test="restaurantId != null">
+            WHERE w.restaurant_id = #{restaurantId} AND w.deleted_at IS NULL
+        </if>
+        <if test="restaurantId == null">
+            WHERE w.deleted_at IS NULL
+        </if>
+        ORDER BY w.rating DESC
+    </select>
+
+    <!-- 根据等待时间获取窗口 -->
+    <select id="getWindowsByWaitTime" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM windows w
+        WHERE w.deleted_at IS NULL
+        AND w.status = 'open'
+        ORDER BY w.queue_count ASC, w.rating DESC
+        LIMIT 20
+    </select>
+
+    <!-- 搜索窗口 -->
+    <select id="searchWindows" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM windows
+        WHERE (name LIKE CONCAT('%', #{keyword}, '%') 
+               OR description LIKE CONCAT('%', #{keyword}, '%')
+               OR window_type LIKE CONCAT('%', #{keyword}, '%'))
+        AND deleted_at IS NULL
+        ORDER BY rating DESC
+    </select>
+
+    <!-- 获取热门窗口 -->
+    <select id="getPopularWindows" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM windows
+        WHERE deleted_at IS NULL
+        ORDER BY rating DESC, rating_count DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 根据评分获取窗口 -->
+    <select id="getWindowsByRating" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM windows
+        WHERE rating &gt;= #{minRating} AND deleted_at IS NULL
+        ORDER BY rating DESC, rating_count DESC
+    </select>
+
+    <!-- 获取推荐窗口 -->
+    <select id="getRecommendedWindows" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM windows
+        WHERE status = 'open' AND deleted_at IS NULL
+        ORDER BY rating DESC, queue_count ASC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 获取窗口性能统计 -->
+    <select id="getWindowPerformance" resultType="java.util.Map">
+        SELECT 
+            rating,
+            rating_count as ratingCount,
+            capacity,
+            queue_count as currentCount,
+            (queue_count * 100.0 / capacity) as utilizationRate
+        FROM windows
+        WHERE id = #{windowId}
+    </select>
+
+    <!-- 获取窗口排队信息 -->
+    <select id="getWindowQueueInfo" resultType="java.util.Map">
+        SELECT 
+            queue_count as queueCount,
+             COALESCE(5, 0) as avgWaitTime,
+            capacity
+        FROM windows
+        WHERE id = #{windowId}
+    </select>
+
+    <!-- 检查窗口是否营业 -->
+    <select id="isWindowOpen" resultType="java.lang.Boolean">
+        SELECT status = 'open'
+        FROM windows
+        WHERE id = #{windowId}
+    </select>
+
+    <!-- 获取窗口评价 -->
+    <select id="getWindowReviews" resultType="java.util.Map">
+        SELECT 
+            r.id,
+            r.rating,
+            r.content,
+            r.like_count as likeCount,
+            r.reply_count as replyCount,
+            r.created_at as createdAt,
+            cu.real_name as username
+        FROM reviews r
+        LEFT JOIN campus_users cu ON r.user_id = cu.id
+        WHERE r.window_id = #{windowId}
+        AND r.status != 'deleted'
+        ORDER BY r.created_at DESC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <!-- 获取窗口评价列表（分页） -->
+    <select id="getWindowReviewsList" resultType="java.util.Map">
+        SELECT 
+            r.id,
+            r.rating,
+            r.content,
+            r.taste_rating as tasteRating,
+            r.service_rating as serviceRating,
+            r.speed_rating as speedRating,
+            r.environment_rating as environmentRating,
+            r.like_count as likeCount,
+            r.reply_count as replyCount,
+            r.images,
+            r.tags,
+            r.is_anonymous as isAnonymous,
+            r.created_at as createdAt,
+            CASE 
+                WHEN r.is_anonymous = 1 THEN '匿名用户'
+                ELSE cu.real_name
+            END as username
+        FROM reviews r
+        LEFT JOIN campus_users cu ON r.user_id = cu.id
+        WHERE r.window_id = #{windowId}
+        AND r.status != 'deleted'
+        ORDER BY r.created_at DESC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <!-- 统计窗口评价总数 -->
+    <select id="countWindowReviews" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM reviews
+        WHERE window_id = #{windowId}
+        AND status != 'deleted'
+    </select>
+
+    <!-- 获取附近窗口 -->
+    <select id="getNearbyWindows" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM windows
+        WHERE deleted_at IS NULL
+        ORDER BY rating DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 获取窗口今日菜品 -->
+    <select id="getWindowTodayDishes" resultType="java.lang.Object">
+        SELECT 
+            d.id,
+            d.name,
+            d.price,
+            d.image
+        FROM dishes d
+        WHERE d.main_window_id = #{windowId}
+        AND d.deleted_at IS NULL
+        ORDER BY d.sort ASC
+    </select>
+
+    <!-- 获取窗口历史菜品 -->
+    <select id="getWindowHistoryDishes" resultType="java.lang.Object">
+        SELECT 
+            d.id,
+            d.name,
+            d.price,
+            d.image,
+            d.created_at
+        FROM dishes d
+        WHERE d.main_window_id = #{windowId}
+        AND d.deleted_at IS NULL
+        AND d.created_at &gt;= DATE_SUB(NOW(), INTERVAL #{days} DAY)
+        ORDER BY d.created_at DESC
+    </select>
+
+    <!-- 统计餐厅窗口数量 -->
+    <select id="countWindowsByRestaurant" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM windows
+        WHERE restaurant_id = #{restaurantId} AND deleted_at IS NULL
+    </select>
+
+    <!-- 获取餐厅名称 -->
+    <select id="getRestaurantName" resultType="java.util.Map">
+        SELECT 
+            id,
+            name
+        FROM restaurants
+        WHERE id = #{restaurantId}
+    </select>
+
+</mapper> 

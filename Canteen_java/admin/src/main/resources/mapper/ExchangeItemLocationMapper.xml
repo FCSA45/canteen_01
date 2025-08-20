@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.ExchangeItemLocationMapper">
+
+    <!-- 基础结果映射 -->
+    <resultMap id="BaseResultMap" type="com.example.demo01.entity.ExchangeItemLocation">
+        <id column="id" property="id" />
+        <result column="item_id" property="itemId" />
+        <result column="location_id" property="locationId" />
+        <result column="is_default" property="isDefault" />
+        <result column="stock_limit" property="stockLimit" />
+        <result column="created_at" property="createdAt" />
+    </resultMap>
+
+    <!-- 批量插入物品地点关联关系 -->
+    <insert id="batchInsert">
+        INSERT INTO exchange_item_locations 
+        (item_id, location_id, is_default, stock_limit, created_at)
+        VALUES
+        <foreach collection="relations" item="relation" separator=",">
+            (
+                #{relation.itemId}, 
+                #{relation.locationId}, 
+                #{relation.isDefault}, 
+                #{relation.stockLimit}, 
+                NOW()
+            )
+        </foreach>
+    </insert>
+
+    <!-- 根据物品ID删除所有关联关系 -->
+    <delete id="deleteByItemId">
+        DELETE FROM exchange_item_locations WHERE item_id = #{itemId}
+    </delete>
+
+    <!-- 根据地点ID删除所有关联关系 -->
+    <delete id="deleteByLocationId">
+        DELETE FROM exchange_item_locations WHERE location_id = #{locationId}
+    </delete>
+
+    <!-- 更新物品的默认地点 -->
+    <update id="updateDefaultLocation">
+        UPDATE exchange_item_locations 
+        SET is_default = CASE 
+            WHEN location_id = #{locationId} THEN 1 
+            ELSE 0 
+        END
+        WHERE item_id = #{itemId}
+    </update>
+
+</mapper> 

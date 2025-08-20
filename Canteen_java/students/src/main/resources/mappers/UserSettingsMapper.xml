@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo02.mapper.UserSettingsMapper">
+
+    <resultMap id="BaseResultMap" type="com.entity.user.UserSettings">
+            <id property="id" column="id" jdbcType="BIGINT"/>
+            <result property="userId" column="user_id" jdbcType="BIGINT"/>
+            <result property="pushEnabled" column="push_enabled" jdbcType="INTEGER"/>
+            <result property="orderPush" column="order_push" jdbcType="INTEGER"/>
+            <result property="promotionPush" column="promotion_push" jdbcType="INTEGER"/>
+            <result property="systemPush" column="system_push" jdbcType="INTEGER"/>
+            <result property="soundEnabled" column="sound_enabled" jdbcType="INTEGER"/>
+            <result property="vibrationEnabled" column="vibration_enabled" jdbcType="INTEGER"/>
+            <result property="privacySettings" column="privacy_settings" jdbcType="OTHER"/>
+            <result property="language" column="language" jdbcType="VARCHAR"/>
+            <result property="theme" column="theme" jdbcType="VARCHAR"/>
+            <result property="createdAt" column="created_at" jdbcType="TIMESTAMP"/>
+            <result property="updatedAt" column="updated_at" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id,user_id,push_enabled,
+        order_push,promotion_push,system_push,
+        sound_enabled,vibration_enabled,privacy_settings,
+        language,theme,created_at,
+        updated_at
+    </sql>
+</mapper> 

@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo02.mapper.CommunityPostMapper">
+
+    <!-- Result Map -->
+    <resultMap id="BaseResultMap" type="com.entity.community.CommunityPost">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="user_id" property="userId" jdbcType="BIGINT"/>
+        <result column="identity_type" property="identityType" jdbcType="VARCHAR"/>
+        <result column="community_profile_id" property="communityProfileId" jdbcType="BIGINT"/>
+        <result column="category_id" property="categoryId" jdbcType="BIGINT"/>
+        <result column="title" property="title" jdbcType="VARCHAR"/>
+        <result column="content" property="content" jdbcType="LONGVARCHAR"/>
+        <result column="content_type" property="contentType" jdbcType="VARCHAR"/>
+        <result column="images" property="images" jdbcType="VARCHAR"/>
+        <result column="videos" property="videos" jdbcType="VARCHAR"/>
+        <result column="attachments" property="attachments" jdbcType="VARCHAR"/>
+        <result column="tags" property="tags" jdbcType="VARCHAR"/>
+        <result column="restaurant_id" property="restaurantId" jdbcType="BIGINT"/>
+        <result column="dish_id" property="dishId" jdbcType="BIGINT"/>
+        <result column="window_id" property="windowId" jdbcType="BIGINT"/>
+        <result column="location" property="location" jdbcType="VARCHAR"/>
+        <result column="view_count" property="viewCount" jdbcType="INTEGER"/>
+        <result column="like_count" property="likeCount" jdbcType="INTEGER"/>
+        <result column="comment_count" property="commentCount" jdbcType="INTEGER"/>
+        <result column="share_count" property="shareCount" jdbcType="INTEGER"/>
+        <result column="collect_count" property="collectCount" jdbcType="INTEGER"/>
+        <result column="is_top" property="isTop" jdbcType="BOOLEAN"/>
+        <result column="is_essence" property="isEssence" jdbcType="BOOLEAN"/>
+        <result column="is_hot" property="isHot" jdbcType="BOOLEAN"/>
+        <result column="is_anonymous" property="isAnonymous" jdbcType="BOOLEAN"/>
+        <result column="allow_comment" property="allowComment" jdbcType="BOOLEAN"/>
+        <result column="status" property="status" jdbcType="VARCHAR"/>
+        <result column="audit_status" property="auditStatus" jdbcType="VARCHAR"/>
+        <result column="audit_reason" property="auditReason" jdbcType="VARCHAR"/>
+        <result column="audited_by" property="auditedBy" jdbcType="BIGINT"/>
+        <result column="audited_at" property="auditedAt" jdbcType="TIMESTAMP"/>
+        <result column="last_comment_at" property="lastCommentAt" jdbcType="TIMESTAMP"/>
+        <result column="created_at" property="createdTime" jdbcType="TIMESTAMP"/>
+        <result column="updated_at" property="updatedTime" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- Base Columns -->
+    <sql id="Base_Column_List">
+        id, user_id, identity_type, community_profile_id, category_id, title, content, content_type, images, videos, 
+        attachments, tags, restaurant_id, dish_id, window_id, location, view_count, like_count, comment_count, share_count, 
+        collect_count, is_top, is_essence, is_hot, is_anonymous, allow_comment, status, audit_status, audit_reason, 
+        audited_by, audited_at, last_comment_at, created_at, updated_at
+    </sql>
+
+    <!-- 分页查询帖子列表 -->
+    <select id="selectPostsPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM community_posts
+        WHERE status = 'published'
+        <if test="params.categoryId != null">
+            AND category_id = #{params.categoryId}
+        </if>
+        <if test="params.keyword != null and params.keyword != ''">
+            AND (
+                title LIKE CONCAT('%', #{params.keyword}, '%')
+                OR content LIKE CONCAT('%', #{params.keyword}, '%')
+                OR tags LIKE CONCAT('%', #{params.keyword}, '%')
+            )
+        </if>
+        <if test="params.orderBy != null and params.orderBy == 'hot'">
+            ORDER BY like_count DESC, comment_count DESC, view_count DESC, created_at DESC
+        </if>
+        <if test="params.orderBy == null or params.orderBy == 'latest'">
+            ORDER BY is_top DESC, is_essence DESC, created_at DESC
+        </if>
+    </select>
+
+    <!-- 获取热门帖子 -->
+    <select id="selectHotPosts" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM community_posts
+        WHERE status = 'published'
+        ORDER BY like_count DESC, comment_count DESC, view_count DESC, created_at DESC
+    </select>
+
+    <!-- 获取置顶帖子 -->
+    <select id="selectTopPosts" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM community_posts
+        WHERE status = 'published' AND is_top = 1
+        ORDER BY created_at DESC
+    </select>
+
+    <!-- 获取精华帖子 -->
+    <select id="selectEssencePosts" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM community_posts
+        WHERE status = 'published' AND is_essence = 1
+        ORDER BY created_at DESC
+    </select>
+
+    <!-- 搜索帖子 -->
+    <select id="searchPosts" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM community_posts
+        WHERE status = 'published'
+        AND (
+            title LIKE CONCAT('%', #{keyword}, '%')
+            OR content LIKE CONCAT('%', #{keyword}, '%')
+            OR tags LIKE CONCAT('%', #{keyword}, '%')
+        )
+        ORDER BY is_top DESC, is_essence DESC, created_at DESC
+    </select>
+
+    <!-- 获取用户的帖子 -->
+    <select id="selectUserPosts" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM community_posts
+        WHERE user_id = #{userId} AND status = 'published'
+        ORDER BY created_at DESC
+    </select>
+
+    <!-- 根据分类ID获取帖子 -->
+    <select id="selectPostsByCategory" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM community_posts
+        WHERE category_id = #{categoryId} AND status = 'published'
+        ORDER BY is_top DESC, is_essence DESC, created_at DESC
+    </select>
+
+    <!-- 获取用户收藏的帖子 -->
+    <select id="selectUserCollectedPosts" resultMap="BaseResultMap">
+        SELECT p.id, p.user_id, p.identity_type, p.community_profile_id, p.category_id, p.title, p.content, p.content_type, p.images, p.videos, 
+        p.attachments, p.tags, p.restaurant_id, p.dish_id, p.window_id, p.location, p.view_count, p.like_count, p.comment_count, p.share_count, 
+        p.collect_count, p.is_top, p.is_essence, p.is_hot, p.is_anonymous, p.allow_comment, p.status, p.audit_status, p.audit_reason, 
+        p.audited_by, p.audited_at, p.last_comment_at, p.created_at, p.updated_at
+        FROM community_posts p
+        INNER JOIN community_collections c ON p.id = c.post_id
+        WHERE c.user_id = #{userId} AND p.status = 'published'
+        ORDER BY c.created_at DESC
+    </select>
+
+    <!-- 获取用户点赞的帖子 -->
+    <select id="selectUserLikedPosts" resultMap="BaseResultMap">
+        SELECT p.id, p.user_id, p.identity_type, p.community_profile_id, p.category_id, p.title, p.content, p.content_type, p.images, p.videos, 
+        p.attachments, p.tags, p.restaurant_id, p.dish_id, p.window_id, p.location, p.view_count, p.like_count, p.comment_count, p.share_count, 
+        p.collect_count, p.is_top, p.is_essence, p.is_hot, p.is_anonymous, p.allow_comment, p.status, p.audit_status, p.audit_reason, 
+        p.audited_by, p.audited_at, p.last_comment_at, p.created_at, p.updated_at
+        FROM community_posts p
+        INNER JOIN community_likes l ON p.id = l.post_id
+        WHERE l.user_id = #{userId} AND l.is_active = 1 AND p.status = 'published'
+        ORDER BY l.created_at DESC
+    </select>
+
+    <!-- 获取帖子详情（包含作者信息） -->
+    <select id="selectPostWithAuthor" parameterType="java.lang.Long" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM community_posts
+        WHERE id = #{postId}
+    </select>
+
+    <!-- 增加帖子浏览量 -->
+    <update id="incrementViewCount">
+        UPDATE community_posts
+        SET view_count = view_count + 1, updated_at = NOW()
+        WHERE id = #{postId}
+    </update>
+
+    <!-- 更新帖子统计信息 -->
+    <update id="updatePostStats">
+        UPDATE community_posts
+        SET like_count = #{likeCount},
+            comment_count = #{commentCount},
+            collect_count = #{collectCount},
+            updated_at = NOW()
+        WHERE id = #{postId}
+    </update>
+
+    <!-- 单独更新点赞数 -->
+    <update id="updateLikeCount">
+        UPDATE community_posts
+        SET like_count = #{likeCount},
+            updated_at = NOW()
+        WHERE id = #{postId}
+    </update>
+
+    <!-- 单独更新收藏数 -->
+    <update id="updateCollectCount">
+        UPDATE community_posts
+        SET collect_count = #{collectCount},
+            updated_at = NOW()
+        WHERE id = #{postId}
+    </update>
+
+</mapper>

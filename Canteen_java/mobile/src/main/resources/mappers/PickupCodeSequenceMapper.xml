@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo03.mapper.PickupCodeSequenceMapper">
+    
+    <!-- 基础结果映射 -->
+    <resultMap id="BaseResultMap" type="com.example.demo03.entity.PickupCodeSequence">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="restaurant_id" property="restaurantId" jdbcType="BIGINT"/>
+        <result column="floor_number" property="floorNumber" jdbcType="INTEGER"/>
+        <result column="window_id" property="windowId" jdbcType="BIGINT"/>
+        <result column="time_slot" property="timeSlot" jdbcType="VARCHAR"/>
+        <result column="date_key" property="dateKey" jdbcType="DATE"/>
+        <result column="sequence_number" property="sequenceNumber" jdbcType="INTEGER"/>
+        <result column="last_order_id" property="lastOrderId" jdbcType="BIGINT"/>
+        <result column="created_at" property="createdAt" jdbcType="TIMESTAMP"/>
+        <result column="updated_at" property="updatedAt" jdbcType="TIMESTAMP"/>
+    </resultMap>
+    
+    <!-- 检查取餐码是否已存在 -->
+    <select id="existsPickupCode" resultType="boolean">
+        SELECT COUNT(*) > 0
+        FROM orders 
+        WHERE pickup_code = #{pickupCode}
+          AND deleted_at IS NULL
+    </select>
+    
+    <!-- 清理过期的序号记录 -->
+    <delete id="cleanupExpiredSequences">
+        DELETE FROM pickup_code_sequence 
+        WHERE date_key &lt; DATE_SUB(CURDATE(), INTERVAL #{expireDays} DAY)
+    </delete>
+    
+</mapper> 

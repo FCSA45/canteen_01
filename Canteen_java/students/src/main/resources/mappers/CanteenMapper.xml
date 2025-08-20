@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo02.mapper.CanteenMapper">
+
+    <resultMap id="BaseResultMap" type="com.example.demo02.dto.CanteenDTO">
+        <id property="id" column="id" />
+        <result property="name" column="name" />
+        <result property="code" column="code" />
+        <result property="description" column="description" />
+        <result property="address" column="address" />
+        <result property="latitude" column="latitude" />
+        <result property="longitude" column="longitude" />
+        <result property="phone" column="phone" />
+        <result property="managerId" column="manager_id" />
+        <result property="managerName" column="manager_name" />
+        <result property="managerPhone" column="manager_phone" />
+
+        <result property="businessHours" column="business_hours" />
+        <result property="floorCount" column="floor_count" />
+        <result property="capacity" column="capacity" />
+        <result property="rating" column="rating" />
+        <result property="ratingCount" column="rating_count" />
+        <result property="status" column="status" />
+        <result property="sort" column="sort" />
+        <result property="createdAt" column="created_at" />
+        <result property="updatedAt" column="updated_at" />
+        <result property="distance" column="distance" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, name, code, description, address, latitude, longitude, phone,
+        manager_id, manager_name, manager_phone, business_hours,
+        floor_count, capacity, rating, rating_count, status, sort,
+        created_at, updated_at
+    </sql>
+
+    <!-- 获取所有食堂 -->
+    <select id="getAllCanteens" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM canteens
+        WHERE deleted_at IS NULL
+        ORDER BY sort ASC, rating DESC
+    </select>
+
+    <!-- 根据状态获取食堂 -->
+    <select id="getCanteensByStatus" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM canteens
+        WHERE status = #{status} AND deleted_at IS NULL
+        ORDER BY sort ASC, rating DESC
+    </select>
+
+    <!-- 获取食堂详情（包含统计信息） -->
+    <select id="getCanteenWithDetails" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM canteens
+        WHERE id = #{canteenId} AND deleted_at IS NULL
+    </select>
+
+    <!-- 获取食堂和楼层信息 -->
+    <select id="getCanteenWithFloors" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM canteens
+        WHERE id = #{canteenId} AND deleted_at IS NULL
+    </select>
+
+    <!-- 获取食堂和统计信息 -->
+    <select id="getCanteenWithStats" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM canteens
+        WHERE id = #{canteenId} AND deleted_at IS NULL
+    </select>
+
+    <!-- 搜索食堂 -->
+    <select id="searchCanteens" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM canteens
+        WHERE (name LIKE CONCAT('%', #{keyword}, '%') 
+               OR description LIKE CONCAT('%', #{keyword}, '%')
+               OR address LIKE CONCAT('%', #{keyword}, '%'))
+        AND deleted_at IS NULL
+        ORDER BY rating DESC
+    </select>
+
+    <!-- 根据评分范围获取食堂 -->
+    <select id="getCanteensByRatingRange" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM canteens
+        WHERE rating BETWEEN #{minRating} AND #{maxRating}
+        AND deleted_at IS NULL
+        ORDER BY rating DESC
+    </select>
+
+    <!-- 获取附近食堂（简化版，实际应使用地理位置函数） -->
+    <select id="getNearbyCanteens" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />,
+               SQRT(POW(latitude - #{latitude}, 2) + POW(longitude - #{longitude}, 2)) * 111000 AS distance
+        FROM canteens
+        WHERE deleted_at IS NULL
+        HAVING distance &lt;= #{radius}
+        ORDER BY distance ASC
+    </select>
+
+    <!-- 获取热门食堂 -->
+    <select id="getPopularCanteens" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM canteens
+        WHERE deleted_at IS NULL
+        ORDER BY rating DESC, rating_count DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 获取当前客流量 -->
+    <select id="getCurrentCrowdCount" resultType="java.lang.Integer">
+        SELECT COALESCE(SUM(current_count), 0)
+        FROM windows
+        WHERE canteen_id = #{canteenId} AND status = 'open'
+    </select>
+
+    <!-- 获取食堂容量 -->
+    <select id="getCanteenCapacity" resultType="java.lang.Integer">
+        SELECT capacity
+        FROM canteens
+        WHERE id = #{canteenId}
+    </select>
+
+    <!-- 获取食堂当前状态 -->
+    <select id="getCanteenCurrentStatus" resultType="java.lang.String">
+        SELECT status
+        FROM canteens
+        WHERE id = #{canteenId}
+    </select>
+
+    <!-- 获取食堂营业时间 -->
+    <select id="getCanteenBusinessHours" resultType="java.lang.String">
+        SELECT business_hours
+        FROM canteens
+        WHERE id = #{canteenId}
+    </select>
+
+    <!-- 获取用户收藏的食堂 -->
+    <select id="getUserFavoriteCanteens" resultMap="BaseResultMap">
+        SELECT c.*
+        FROM canteens c
+        INNER JOIN user_favorites uf ON c.id = uf.target_id
+        WHERE uf.user_id = #{userId} 
+        AND uf.target_type = 'canteen'
+        AND c.deleted_at IS NULL
+        ORDER BY uf.created_at DESC
+    </select>
+
+    <!-- 添加食堂到收藏 -->
+    <insert id="addCanteenToFavorites">
+        INSERT INTO user_favorites (user_id, target_id, target_type, created_at)
+        VALUES (#{userId}, #{canteenId}, 'canteen', NOW())
+        ON DUPLICATE KEY UPDATE updated_at = NOW()
+    </insert>
+
+    <!-- 从收藏中移除食堂 -->
+    <delete id="removeCanteenFromFavorites">
+        DELETE FROM user_favorites
+        WHERE user_id = #{userId} AND target_id = #{canteenId} AND target_type = 'canteen'
+    </delete>
+
+</mapper> 

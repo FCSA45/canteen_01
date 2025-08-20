@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo02.mapper.UserBalanceMapper">
+
+    <!-- 用户余额表结果映射 -->
+    <resultMap id="BaseResultMap" type="com.example.demo02.entity.UserBalance">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="user_id" property="userId" jdbcType="BIGINT"/>
+        <result column="balance" property="balance" jdbcType="DECIMAL"/>
+        <result column="frozen_balance" property="frozenBalance" jdbcType="DECIMAL"/>
+        <result column="total_recharge" property="totalRecharge" jdbcType="DECIMAL"/>
+        <result column="total_consumption" property="totalConsumption" jdbcType="DECIMAL"/>
+        <result column="payment_password" property="paymentPassword" jdbcType="VARCHAR"/>
+        <result column="status" property="status" jdbcType="VARCHAR"/>
+        <result column="created_at" property="createdAt" jdbcType="TIMESTAMP"/>
+        <result column="updated_at" property="updatedAt" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 基础SQL字段 -->
+    <sql id="Base_Column_List">
+        id, user_id, balance, frozen_balance, total_recharge, total_consumption, 
+        payment_password, status, created_at, updated_at
+    </sql>
+
+    <!-- 根据用户ID查询余额信息 -->
+    <select id="selectByUserId" parameterType="java.lang.Long" resultMap="BaseResultMap">
+        SELECT 
+            <include refid="Base_Column_List"/>
+        FROM user_balance 
+        WHERE user_id = #{userId}
+    </select>
+
+    <!-- 插入用户余额记录 -->
+    <insert id="insert" parameterType="com.example.demo02.entity.UserBalance" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO user_balance (
+            user_id, balance, frozen_balance, total_recharge, total_consumption,
+            payment_password, status, created_at, updated_at
+        ) VALUES (
+            #{userId}, #{balance}, #{frozenBalance}, #{totalRecharge}, #{totalConsumption},
+            #{paymentPassword}, #{status}, #{createdAt}, #{updatedAt}
+        )
+    </insert>
+
+    <!-- 更新用户余额 -->
+    <update id="updateBalance">
+        UPDATE user_balance SET
+            balance = balance + #{amount},
+            updated_at = NOW()
+        WHERE user_id = #{userId}
+    </update>
+
+    <!-- 冻结用户余额 -->
+    <update id="freezeBalance">
+        UPDATE user_balance SET
+            balance = balance - #{amount},
+            frozen_balance = frozen_balance + #{amount},
+            updated_at = NOW()
+        WHERE user_id = #{userId} AND balance &gt;= #{amount}
+    </update>
+
+    <!-- 解冻用户余额 -->
+    <update id="unfreezeBalance">
+        UPDATE user_balance SET
+            balance = balance + #{amount},
+            frozen_balance = frozen_balance - #{amount},
+            updated_at = NOW()
+        WHERE user_id = #{userId} AND frozen_balance &gt;= #{amount}
+    </update>
+
+    <!-- 创建用户余额账户 -->
+    <insert id="createUserBalance">
+        INSERT INTO user_balance (
+            user_id, balance, frozen_balance, total_recharge, total_consumption,
+            status, created_at, updated_at
+        ) VALUES (
+            #{userId}, 0.00, 0.00, 0.00, 0.00, 'normal', NOW(), NOW()
+        )
+    </insert>
+
+    <!-- 检查用户余额是否足够 -->
+    <select id="checkBalance" resultType="java.lang.Boolean">
+        SELECT CASE WHEN balance &gt;= #{amount} THEN 1 ELSE 0 END
+        FROM user_balance 
+        WHERE user_id = #{userId}
+    </select>
+
+    <!-- 获取用户余额统计信息 -->
+    <select id="getUserBalanceStats" resultType="java.util.Map">
+        SELECT 
+            balance,
+            frozen_balance,
+            total_recharge,
+            total_consumption,
+            (total_recharge - total_consumption) as net_balance
+        FROM user_balance 
+        WHERE user_id = #{userId}
+    </select>
+
+    <!-- 获取用户余额信息 -->
+    <select id="getUserBalanceInfo" resultType="java.util.Map">
+        SELECT 
+            ub.balance,
+            ub.frozen_balance as frozenBalance,
+            ub.total_recharge as totalRecharge,
+            ub.total_consumption as totalConsumption,
+            ub.status,
+            ub.created_at as createdAt,
+            ub.updated_at as updatedAt
+        FROM user_balance ub
+        WHERE ub.user_id = #{userId}
+    </select>
+
+    <!-- 分页查询用户余额日志 -->
+    <select id="getUserBalanceLogsPage" resultType="java.util.Map">
+        SELECT 
+            ubl.id,
+            ubl.type,
+            ubl.amount,
+            ubl.reason,
+            ubl.related_type as relatedType,
+            ubl.related_id as relatedId,
+            ubl.balance_before as balanceBefore,
+            ubl.balance_after as balanceAfter,
+            ubl.created_at as createdAt,
+            CASE 
+                WHEN ubl.type = 'recharge' THEN '充值'
+                WHEN ubl.type = 'consume' THEN '消费'
+                WHEN ubl.type = 'payment' THEN '支付'
+                WHEN ubl.type = 'refund' THEN '退款'
+                WHEN ubl.type = 'reward' THEN '奖励'
+                ELSE ubl.type
+            END as typeLabel
+        FROM user_balance_logs ubl
+        WHERE ubl.user_id = #{userId}
+        <if test="type != null and type != ''">
+            AND ubl.type = #{type}
+        </if>
+        <if test="startDate != null and startDate != ''">
+            AND DATE(ubl.created_at) &gt;= #{startDate}
+        </if>
+        <if test="endDate != null and endDate != ''">
+            AND DATE(ubl.created_at) &lt;= #{endDate}
+        </if>
+        ORDER BY ubl.created_at DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <!-- 统计用户余额日志数量 -->
+    <select id="countUserBalanceLogs" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM user_balance_logs ubl
+        WHERE ubl.user_id = #{userId}
+        <if test="type != null and type != ''">
+            AND ubl.type = #{type}
+        </if>
+        <if test="startDate != null and startDate != ''">
+            AND DATE(ubl.created_at) &gt;= #{startDate}
+        </if>
+        <if test="endDate != null and endDate != ''">
+            AND DATE(ubl.created_at) &lt;= #{endDate}
+        </if>
+    </select>
+
+    <!-- 获取用户消费统计 -->
+    <select id="getUserConsumptionStats" resultType="java.util.Map">
+        SELECT 
+            COALESCE(SUM(CASE WHEN type IN ('consume', 'payment') THEN ABS(amount) ELSE 0 END), 0) as totalConsumption,
+            COALESCE(SUM(CASE WHEN type = 'recharge' THEN amount ELSE 0 END), 0) as totalRecharge,
+            COUNT(*) as transactionCount,
+            COALESCE(AVG(CASE WHEN type IN ('consume', 'payment') THEN ABS(amount) ELSE NULL END), 0) as avgConsumption
+        FROM user_balance_logs
+        WHERE user_id = #{userId}
+        <if test="startDate != null and startDate != ''">
+            AND DATE(created_at) &gt;= #{startDate}
+        </if>
+        <if test="endDate != null and endDate != ''">
+            AND DATE(created_at) &lt;= #{endDate}
+        </if>
+    </select>
+
+</mapper> 

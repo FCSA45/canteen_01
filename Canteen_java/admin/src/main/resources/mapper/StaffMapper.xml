@@ -1,0 +1,506 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.StaffMapper">
+
+    <!-- 员工结果映射 -->
+    <resultMap id="StaffResultMap" type="com.entity.user.WindowStaffUsers">
+        <id column="id" property="id"/>
+        <result column="username" property="username"/>
+        <result column="password" property="password"/>
+        <result column="nickname" property="nickname"/>
+        <result column="avatar" property="avatar"/>
+        <result column="phone" property="phone"/>
+        <result column="email" property="email"/>
+        <result column="staff_id" property="staffId"/>
+        <result column="real_name" property="realName"/>
+        <result column="gender" property="gender"/>
+        <result column="birthday" property="birthday"/>
+        <result column="id_card" property="idCard"/>
+        <result column="restaurant_id" property="restaurantId"/>
+        <result column="window_id" property="windowId"/>
+        <result column="work_shifts" property="workShifts"/>
+        <result column="hire_date" property="hireDate"/>
+        <result column="salary" property="salary"/>
+        <result column="status" property="status"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <!-- 员工详情结果映射（包含关联信息） -->
+    <resultMap id="StaffDetailResultMap" type="java.util.Map">
+        <result column="id" property="id"/>
+        <result column="username" property="username"/>
+        <result column="nickname" property="nickname"/>
+        <result column="avatar" property="avatar"/>
+        <result column="phone" property="phone"/>
+        <result column="email" property="email"/>
+        <result column="staff_id" property="staffId"/>
+        <result column="real_name" property="realName"/>
+        <result column="gender" property="gender"/>
+        <result column="birthday" property="birthday"/>
+        <result column="id_card" property="idCard"/>
+        <result column="restaurant_id" property="restaurantId"/>
+        <result column="restaurant_name" property="restaurantName"/>
+        <result column="window_id" property="windowId"/>
+        <result column="window_name" property="windowName"/>
+        <result column="floor_id" property="floorId"/>
+        <result column="floor_name" property="floorName"/>
+        <result column="work_shifts" property="workShifts"/>
+        <result column="hire_date" property="hireDate"/>
+        <result column="salary" property="salary"/>
+        <result column="status" property="status"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <!-- 分页查询员工列表（包含关联信息） -->
+    <select id="selectStaffPageWithDetails" resultType="java.util.Map">
+        SELECT 
+            s.id,
+            s.username,
+            s.nickname,
+            s.avatar,
+            s.phone,
+            s.email,
+            s.staff_id,
+            s.real_name,
+            CAST(s.gender AS SIGNED) as gender,
+            s.birthday,
+            s.id_card,
+            s.restaurant_id,
+            r.name as restaurant_name,
+            s.window_id,
+            w.name as window_name,
+            w.floor_id,
+            rf.name as floor_name,
+            s.work_shifts,
+            s.hire_date,
+            s.salary,
+            CAST(s.status AS SIGNED) as status,
+            s.created_at,
+            s.updated_at
+        FROM window_staff_users s
+        LEFT JOIN restaurants r ON s.restaurant_id = r.id
+        LEFT JOIN windows w ON s.window_id = w.id
+        LEFT JOIN restaurant_floors rf ON w.floor_id = rf.id
+        WHERE 1=1
+        
+        <!-- 关键词搜索-->
+        <if test="query.keyword != null &amp;&amp; query.keyword != ''">
+            AND (
+                s.real_name LIKE CONCAT('%', #{query.keyword}, '%')
+                OR s.staff_id LIKE CONCAT('%', #{query.keyword}, '%')
+                OR s.phone LIKE CONCAT('%', #{query.keyword}, '%')
+                OR s.username LIKE CONCAT('%', #{query.keyword}, '%')
+            )
+        </if>
+        
+        <!-- 邮箱筛选-->
+        <if test="query.email != null &amp;&amp; query.email != ''">
+            AND s.email LIKE CONCAT('%', #{query.email}, '%')
+        </if>
+        
+        <!-- 状态筛选-->
+        <if test="query.status != null">
+            AND s.status = #{query.status}
+        </if>
+        
+        <!-- 窗口筛选-->
+        <if test="query.windowId != null">
+            AND s.window_id = #{query.windowId}
+        </if>
+        
+        <!-- 餐厅筛选-->
+        <if test="query.restaurantId != null">
+            AND s.restaurant_id = #{query.restaurantId}
+        </if>
+        
+        <!-- 性别筛选-->
+        <if test="query.gender != null">
+            AND s.gender = #{query.gender}
+        </if>
+        
+        <!-- 薪资范围筛选-->
+        <if test="query.minSalary != null">
+            AND s.salary &gt;= #{query.minSalary}
+        </if>
+        <if test="query.maxSalary != null">
+            AND s.salary &lt;= #{query.maxSalary}
+        </if>
+        
+        ORDER BY s.created_at DESC
+    </select>
+
+    <!-- 员工总数统计查询（用于手动分页） -->
+    <select id="countStaffWithDetails" resultType="java.lang.Long">
+        SELECT COUNT(1)
+        FROM window_staff_users s
+        LEFT JOIN restaurants r ON s.restaurant_id = r.id
+        LEFT JOIN windows w ON s.window_id = w.id
+        LEFT JOIN restaurant_floors rf ON w.floor_id = rf.id
+        WHERE 1=1
+        <!-- 默认只统计正常状态(status=1)的员工，除非用户明确要查询其他状态-->
+        <if test="query.status != null">
+            AND s.status = #{query.status}
+        </if>
+        <if test="query.status == null">
+            AND s.status = 1
+        </if>
+        
+        <!-- 关键词搜索-->
+        <if test="query.keyword != null &amp;&amp; query.keyword != ''">
+            AND (
+                s.real_name LIKE CONCAT('%', #{query.keyword}, '%')
+                OR s.staff_id LIKE CONCAT('%', #{query.keyword}, '%')
+                OR s.phone LIKE CONCAT('%', #{query.keyword}, '%')
+                OR s.username LIKE CONCAT('%', #{query.keyword}, '%')
+            )
+        </if>
+        
+        <!-- 邮箱筛选-->
+        <if test="query.email != null &amp;&amp; query.email != ''">
+            AND s.email LIKE CONCAT('%', #{query.email}, '%')
+        </if>
+        
+        <!-- 状态筛选-->
+        <if test="query.status != null">
+            AND s.status = #{query.status}
+        </if>
+        
+        <!-- 窗口筛选-->
+        <if test="query.windowId != null">
+            AND s.window_id = #{query.windowId}
+        </if>
+        
+        <!-- 餐厅筛选-->
+        <if test="query.restaurantId != null">
+            AND s.restaurant_id = #{query.restaurantId}
+        </if>
+        
+        <!-- 性别筛选-->
+        <if test="query.gender != null">
+            AND s.gender = #{query.gender}
+        </if>
+        
+        <!-- 薪资范围筛选-->
+        <if test="query.minSalary != null">
+            AND s.salary &gt;= #{query.minSalary}
+        </if>
+        <if test="query.maxSalary != null">
+            AND s.salary &lt;= #{query.maxSalary}
+        </if>
+    </select>
+
+    <!-- 手动分页查询员工列表（用于getStaffPageWithDetailsManual方法）-->
+    <select id="selectStaffListForManualPaging" resultType="java.util.Map">
+        SELECT 
+            s.id,
+            s.username,
+            s.nickname,
+            s.avatar,
+            s.phone,
+            s.email,
+            s.staff_id,
+            s.real_name,
+            CAST(s.gender AS SIGNED) as gender,
+            s.birthday,
+            s.id_card,
+            s.restaurant_id,
+            r.name as restaurant_name,
+            s.window_id,
+            w.name as window_name,
+            w.floor_id,
+            rf.name as floor_name,
+            s.work_shifts,
+            s.hire_date,
+            s.salary,
+            CAST(s.status AS SIGNED) as status,
+            s.created_at,
+            s.updated_at
+        FROM window_staff_users s
+        LEFT JOIN restaurants r ON s.restaurant_id = r.id
+        LEFT JOIN windows w ON s.window_id = w.id
+        LEFT JOIN restaurant_floors rf ON w.floor_id = rf.id
+        WHERE 1=1
+        <!-- 默认只显示正常状态(status=1)的员工，除非用户明确要查询其他状态-->
+        <if test="query.status != null">
+            AND s.status = #{query.status}
+        </if>
+        <if test="query.status == null">
+            AND s.status = 1
+        </if>
+        
+        <!-- 关键词搜索-->
+        <if test="query.keyword != null &amp;&amp; query.keyword != ''">
+            AND (
+                s.real_name LIKE CONCAT('%', #{query.keyword}, '%')
+                OR s.staff_id LIKE CONCAT('%', #{query.keyword}, '%')
+                OR s.phone LIKE CONCAT('%', #{query.keyword}, '%')
+                OR s.username LIKE CONCAT('%', #{query.keyword}, '%')
+            )
+        </if>
+        
+        <!-- 邮箱筛选-->
+        <if test="query.email != null &amp;&amp; query.email != ''">
+            AND s.email LIKE CONCAT('%', #{query.email}, '%')
+        </if>
+        
+        <!-- 状态筛选-->
+        <if test="query.status != null">
+            AND s.status = #{query.status}
+        </if>
+        
+        <!-- 窗口筛选-->
+        <if test="query.windowId != null">
+            AND s.window_id = #{query.windowId}
+        </if>
+        
+        <!-- 餐厅筛选-->
+        <if test="query.restaurantId != null">
+            AND s.restaurant_id = #{query.restaurantId}
+        </if>
+        
+        <!-- 性别筛选-->
+        <if test="query.gender != null">
+            AND s.gender = #{query.gender}
+        </if>
+        
+        <!-- 薪资范围筛选-->
+        <if test="query.minSalary != null">
+            AND s.salary &gt;= #{query.minSalary}
+        </if>
+        <if test="query.maxSalary != null">
+            AND s.salary &lt;= #{query.maxSalary}
+        </if>
+        
+        ORDER BY s.created_at DESC
+        LIMIT #{startIndex}, #{pageSize}
+    </select>
+
+    <!-- 根据餐厅ID获取员工列表 -->
+    <select id="selectStaffByRestaurantId" resultMap="StaffResultMap">
+        SELECT * FROM window_staff_users 
+        WHERE restaurant_id = #{restaurantId} 
+        AND status = 1
+        ORDER BY created_at DESC
+    </select>
+
+    <!-- 根据窗口ID获取员工列表 -->
+    <select id="selectStaffByWindowId" resultMap="StaffResultMap">
+        SELECT * FROM window_staff_users 
+        WHERE window_id = #{windowId} 
+        AND status = 1
+        ORDER BY created_at DESC
+    </select>
+
+    <!-- 获取未分配窗口的员工列表 -->
+    <select id="selectUnassignedStaff" resultMap="StaffResultMap">
+        SELECT * FROM window_staff_users 
+        WHERE restaurant_id = #{restaurantId} 
+        AND (window_id IS NULL OR window_id = 0)
+        AND status = 1
+        ORDER BY created_at DESC
+    </select>
+
+    <!-- 根据条件统计员工数量 -->
+    <select id="countStaffByConditions" resultType="java.lang.Long">
+        SELECT COUNT(*) 
+        FROM window_staff_users s
+        WHERE 1=1
+        
+        <!-- 关键词搜索-->
+        <if test="query.keyword != null &amp;&amp; query.keyword != ''">
+            AND (
+                s.real_name LIKE CONCAT('%', #{query.keyword}, '%')
+                OR s.staff_id LIKE CONCAT('%', #{query.keyword}, '%')
+                OR s.phone LIKE CONCAT('%', #{query.keyword}, '%')
+                OR s.username LIKE CONCAT('%', #{query.keyword}, '%')
+            )
+        </if>
+        
+        <!-- 邮箱筛选-->
+        <if test="query.email != null &amp;&amp; query.email != ''">
+            AND s.email LIKE CONCAT('%', #{query.email}, '%')
+        </if>
+        
+        <!-- 状态筛选-->
+        <if test="query.status != null">
+            AND s.status = #{query.status}
+        </if>
+        
+        <!-- 窗口筛选-->
+        <if test="query.windowId != null">
+            AND s.window_id = #{query.windowId}
+        </if>
+        
+        <!-- 餐厅筛选-->
+        <if test="query.restaurantId != null">
+            AND s.restaurant_id = #{query.restaurantId}
+        </if>
+        
+        <!-- 性别筛选-->
+        <if test="query.gender != null">
+            AND s.gender = #{query.gender}
+        </if>
+        
+        <!-- 薪资范围筛选-->
+        <if test="query.minSalary != null">
+            AND s.salary &gt;= #{query.minSalary}
+        </if>
+        <if test="query.maxSalary != null">
+            AND s.salary &lt;= #{query.maxSalary}
+        </if>
+    </select>
+
+    <!-- 获取员工工作统计信息 -->
+    <select id="selectStaffWorkStatistics" resultType="java.util.Map">
+        SELECT 
+            COUNT(*) as total_staff,
+            COUNT(CASE WHEN status = 1 THEN 1 END) as active_staff,
+            COUNT(CASE WHEN status = 0 THEN 1 END) as inactive_staff,
+            COUNT(CASE WHEN window_id IS NOT NULL AND window_id != 0 THEN 1 END) as assigned_staff,
+            COUNT(CASE WHEN window_id IS NULL OR window_id = 0 THEN 1 END) as unassigned_staff,
+            COUNT(CASE WHEN gender = 1 THEN 1 END) as male_count,
+            COUNT(CASE WHEN gender = 2 THEN 1 END) as female_count
+        FROM window_staff_users 
+        WHERE restaurant_id = #{restaurantId}
+    </select>
+
+    <!-- 批量更新员工状态-->
+    <update id="batchUpdateStaffStatus">
+        UPDATE window_staff_users 
+        SET status = #{status}, updated_at = NOW()
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">
+            #{id}
+        </foreach>
+    </update>
+
+    <!-- 根据用户名查询员工-->
+    <select id="selectByUsername" resultMap="StaffResultMap">
+        SELECT * FROM window_staff_users 
+        WHERE username = #{username}
+        LIMIT 1
+    </select>
+
+    <!-- 根据工号查询员工 -->
+    <select id="selectByStaffId" resultMap="StaffResultMap">
+        SELECT * FROM window_staff_users 
+        WHERE staff_id = #{staffId}
+        LIMIT 1
+    </select>
+
+    <!-- 根据手机号查询员工-->
+    <select id="selectByPhone" resultMap="StaffResultMap">
+        SELECT * FROM window_staff_users 
+        WHERE phone = #{phone}
+        LIMIT 1
+    </select>
+
+    <!-- 检查用户名是否存在（排除指定ID）-->
+    <select id="checkUsernameExists" resultType="java.lang.Boolean">
+        SELECT COUNT(*) &gt; 0 FROM window_staff_users 
+        WHERE username = #{username}
+        <if test="excludeId != null">
+            AND id != #{excludeId}
+        </if>
+    </select>
+
+    <!-- 检查工号是否存在（排除指定ID）-->
+    <select id="checkStaffIdExists" resultType="java.lang.Boolean">
+        SELECT COUNT(*) &gt; 0 FROM window_staff_users 
+        WHERE staff_id = #{staffId}
+        <if test="excludeId != null">
+            AND id != #{excludeId}
+        </if>
+    </select>
+
+    <!-- 检查手机号是否存在（排除指定ID）-->
+    <select id="checkPhoneExists" resultType="java.lang.Boolean">
+        SELECT COUNT(*) &gt; 0 FROM window_staff_users 
+        WHERE phone = #{phone}
+        <if test="excludeId != null">
+            AND id != #{excludeId}
+        </if>
+    </select>
+
+    <!-- 获取员工详情（包含关联信息） -->
+    <select id="selectStaffDetailById" resultMap="StaffDetailResultMap">
+        SELECT 
+            s.*,
+            r.name as restaurant_name,
+            w.name as window_name,
+            w.floor_id,
+            rf.name as floor_name
+        FROM window_staff_users s
+        LEFT JOIN restaurants r ON s.restaurant_id = r.id
+        LEFT JOIN windows w ON s.window_id = w.id
+        LEFT JOIN restaurant_floors rf ON w.floor_id = rf.id
+        WHERE s.id = #{id}
+    </select>
+
+    <!-- 获取最大工号（用于生成新工号） -->
+    <select id="selectMaxStaffId" resultType="java.lang.String">
+        SELECT MAX(staff_id) FROM window_staff_users
+        WHERE staff_id LIKE 'STAFF%'
+    </select>
+
+    <!-- 根据工号模式查询最大工号-->
+    <select id="getMaxStaffCodeByPattern" resultType="java.lang.String">
+        SELECT MAX(staff_id) FROM window_staff_users
+        WHERE staff_id LIKE #{codePattern}
+        AND staff_id IS NOT NULL
+        AND staff_id != ''
+        ORDER BY staff_id DESC
+        LIMIT 1
+    </select>
+
+    <!-- 按餐厅分组统计员工数量-->
+    <select id="selectStaffCountByRestaurant" resultType="java.util.Map">
+        SELECT 
+            r.id as restaurant_id,
+            r.name as restaurant_name,
+            COUNT(s.id) as staff_count,
+            COUNT(CASE WHEN s.status = 1 THEN 1 END) as active_count,
+            COUNT(CASE WHEN s.window_id IS NOT NULL THEN 1 END) as assigned_count
+        FROM restaurants r
+        LEFT JOIN window_staff_users s ON r.id = s.restaurant_id
+        GROUP BY r.id, r.name
+        ORDER BY staff_count DESC
+    </select>
+
+    <!-- 按窗口分组统计员工数量-->
+    <select id="selectStaffCountByWindow" resultType="java.util.Map">
+        SELECT 
+            w.id as window_id,
+            w.name as window_name,
+            w.restaurant_id,
+            r.name as restaurant_name,
+            COUNT(s.id) as staff_count
+        FROM windows w
+        LEFT JOIN window_staff_users s ON w.id = s.window_id
+        LEFT JOIN restaurants r ON w.restaurant_id = r.id
+        WHERE w.restaurant_id = #{restaurantId}
+        GROUP BY w.id, w.name, w.restaurant_id, r.name
+        ORDER BY staff_count DESC
+    </select>
+
+    <!-- 基本查询 -->
+    <select id="selectById" resultMap="StaffResultMap">
+        SELECT * FROM window_staff_users WHERE id = #{id}
+    </select>
+
+    <!-- 根据窗口ID获取窗口信息（包含餐厅ID）-->
+    <select id="selectWindowInfoById" resultType="java.util.Map">
+        SELECT w.id as window_id,
+               w.name as window_name,
+               w.restaurant_id as restaurant_id,
+               r.name as restaurant_name
+        FROM windows w
+        LEFT JOIN restaurants r ON w.restaurant_id = r.id
+        WHERE w.id = #{windowId}
+          AND w.deleted_at IS NULL
+        LIMIT 1
+    </select>
+
+</mapper> 

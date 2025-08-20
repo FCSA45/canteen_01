@@ -1,0 +1,394 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.SuggestionsMapper">
+
+    <!-- 结果映射：包含用户名和餐厅名等显示字段 -->
+    <resultMap id="SuggestionDetailMap" type="com.example.demo01.pojo.Suggestions">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="user_type" property="userType"/>
+        <result column="restaurant_id" property="restaurantId"/>
+        <result column="type" property="type"/>
+        <result column="title" property="title"/>
+        <result column="content" property="content"/>
+        <result column="contact_info" property="contactInfo"/>
+        <result column="images" property="images" typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler" javaType="java.util.List"/>
+        <result column="priority" property="priority"/>
+        <result column="status" property="status"/>
+        <result column="admin_reply" property="adminReply"/>
+        <result column="replied_by" property="repliedBy"/>
+        <result column="replied_at" property="repliedAt"/>
+        <result column="tags" property="tags" typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler" javaType="java.util.List"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <!-- 关联查询字段 -->
+        <result column="username" property="username"/>
+        <result column="restaurant_name" property="restaurantName"/>
+        <result column="replied_by_name" property="repliedByName"/>
+    </resultMap>
+
+    <!-- 分页查询建议列表（包含用户和餐厅信息） -->
+    <select id="selectSuggestionsPage" resultMap="SuggestionDetailMap">
+        SELECT 
+            s.*,
+            CASE 
+                WHEN s.user_type = 'campus' THEN cu.username
+                WHEN s.user_type = 'window_staff' THEN wsu.username
+                ELSE '系统用户'
+            END as username,
+            w.name as restaurant_name,
+            admin.username as replied_by_name
+        FROM suggestions s
+        LEFT JOIN campus_users cu ON s.user_id = cu.id AND s.user_type = 'campus'
+        LEFT JOIN window_staff_users wsu ON s.user_id = wsu.id AND s.user_type = 'window_staff'
+        LEFT JOIN windows w ON s.restaurant_id = w.id
+        LEFT JOIN admin_users admin ON s.replied_by = admin.id
+        <where>
+            <if test="params.keyword != null and params.keyword != ''">
+                AND (s.title LIKE CONCAT('%', #{params.keyword}, '%') 
+                     OR s.content LIKE CONCAT('%', #{params.keyword}, '%'))
+            </if>
+            <if test="params.status != null and params.status != ''">
+                AND s.status = #{params.status}
+            </if>
+            <if test="params.type != null and params.type != ''">
+                AND s.type = #{params.type}
+            </if>
+            <if test="params.priority != null">
+                AND s.priority = #{params.priority}
+            </if>
+            <if test="params.restaurantId != null">
+                AND s.restaurant_id = #{params.restaurantId}
+            </if>
+        </where>
+        ORDER BY 
+            CASE s.priority WHEN 3 THEN 1 WHEN 2 THEN 2 ELSE 3 END,
+            s.created_at DESC
+    </select>
+
+    <!-- 根据ID查询建议详情（包含关联信息） -->
+    <select id="selectSuggestionDetail" resultMap="SuggestionDetailMap">
+        SELECT 
+            s.*,
+            CASE 
+                WHEN s.user_type = 'campus' THEN cu.username
+                WHEN s.user_type = 'window_staff' THEN wsu.username
+                ELSE '系统用户'
+            END as username,
+            w.name as restaurant_name,
+            admin.username as replied_by_name
+        FROM suggestions s
+        LEFT JOIN campus_users cu ON s.user_id = cu.id AND s.user_type = 'campus'
+        LEFT JOIN window_staff_users wsu ON s.user_id = wsu.id AND s.user_type = 'window_staff'
+        LEFT JOIN windows w ON s.restaurant_id = w.id
+        LEFT JOIN admin_users admin ON s.replied_by = admin.id
+        WHERE s.id = #{id}
+    </select>
+
+    <!-- 根据用户ID查询建议列表 -->
+    <select id="selectByUserId" resultMap="SuggestionDetailMap">
+        SELECT s.*, cu.username, w.name as restaurant_name
+        FROM suggestions s
+        LEFT JOIN campus_users cu ON s.user_id = cu.id AND s.user_type = 'campus'
+        LEFT JOIN window_staff_users wsu ON s.user_id = wsu.id AND s.user_type = 'window_staff'
+        LEFT JOIN windows w ON s.restaurant_id = w.id
+        WHERE s.user_id = #{userId}
+        ORDER BY s.created_at DESC
+        <if test="limit != null">
+            LIMIT #{limit}
+        </if>
+    </select>
+
+    <!-- 根据餐厅ID查询建议列表 -->
+    <select id="selectByRestaurantId" resultMap="SuggestionDetailMap">
+        SELECT s.*, 
+               CASE WHEN s.user_type = 'campus' THEN cu.username ELSE wsu.username END as username,
+               w.name as restaurant_name
+        FROM suggestions s
+        LEFT JOIN campus_users cu ON s.user_id = cu.id AND s.user_type = 'campus'
+        LEFT JOIN window_staff_users wsu ON s.user_id = wsu.id AND s.user_type = 'window_staff'
+        LEFT JOIN windows w ON s.restaurant_id = w.id
+        WHERE s.restaurant_id = #{restaurantId}
+        ORDER BY s.created_at DESC
+        <if test="limit != null">
+            LIMIT #{limit}
+        </if>
+    </select>
+
+    <!-- 根据状态查询建议列表 -->
+    <select id="selectByStatus" resultMap="SuggestionDetailMap">
+        SELECT s.*, 
+               CASE WHEN s.user_type = 'campus' THEN cu.username ELSE wsu.username END as username,
+               w.name as restaurant_name
+        FROM suggestions s
+        LEFT JOIN campus_users cu ON s.user_id = cu.id AND s.user_type = 'campus'
+        LEFT JOIN window_staff_users wsu ON s.user_id = wsu.id AND s.user_type = 'window_staff'
+        LEFT JOIN windows w ON s.restaurant_id = w.id
+        WHERE s.status = #{status}
+        ORDER BY CASE s.priority WHEN 3 THEN 1 WHEN 2 THEN 2 ELSE 3 END, s.created_at DESC
+        <if test="limit != null">
+            LIMIT #{limit}
+        </if>
+    </select>
+
+    <!-- 根据类型查询建议列表 -->
+    <select id="selectByType" resultMap="SuggestionDetailMap">
+        SELECT s.*, 
+               CASE WHEN s.user_type = 'campus' THEN cu.username ELSE wsu.username END as username,
+               w.name as restaurant_name
+        FROM suggestions s
+        LEFT JOIN campus_users cu ON s.user_id = cu.id AND s.user_type = 'campus'
+        LEFT JOIN window_staff_users wsu ON s.user_id = wsu.id AND s.user_type = 'window_staff'
+        LEFT JOIN windows w ON s.restaurant_id = w.id
+        WHERE s.type = #{type}
+        ORDER BY s.created_at DESC
+        <if test="limit != null">
+            LIMIT #{limit}
+        </if>
+    </select>
+
+    <!-- 根据优先级查询建议列表 -->
+    <select id="selectByPriority" resultMap="SuggestionDetailMap">
+        SELECT s.*, 
+               CASE WHEN s.user_type = 'campus' THEN cu.username ELSE wsu.username END as username,
+               w.name as restaurant_name
+        FROM suggestions s
+        LEFT JOIN campus_users cu ON s.user_id = cu.id AND s.user_type = 'campus'
+        LEFT JOIN window_staff_users wsu ON s.user_id = wsu.id AND s.user_type = 'window_staff'
+        LEFT JOIN windows w ON s.restaurant_id = w.id
+        WHERE s.priority = #{priority}
+        ORDER BY s.created_at DESC
+        <if test="limit != null">
+            LIMIT #{limit}
+        </if>
+    </select>
+
+    <!-- 更新建议状态 -->
+    <update id="updateSuggestionStatus">
+        UPDATE suggestions 
+        SET status = #{status},
+            <if test="adminReply != null and adminReply != ''">
+                admin_reply = #{adminReply},
+            </if>
+            <if test="repliedBy != null">
+                replied_by = #{repliedBy},
+                replied_at = #{repliedAt},
+            </if>
+            updated_at = #{updateTime}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 批量更新建议状态 -->
+    <update id="batchUpdateStatus">
+        UPDATE suggestions 
+        SET status = #{status},
+            <if test="repliedBy != null">
+                replied_by = #{repliedBy},
+            </if>
+            updated_at = #{updateTime}
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <!-- 更新建议优先级 -->
+    <update id="updatePriority">
+        UPDATE suggestions 
+        SET priority = #{priority}, updated_at = #{updateTime}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 根据关键词搜索建议 -->
+    <select id="searchByKeyword" resultMap="SuggestionDetailMap">
+        SELECT s.*, 
+               CASE WHEN s.user_type = 'campus' THEN cu.username ELSE wsu.username END as username,
+               w.name as restaurant_name
+        FROM suggestions s
+        LEFT JOIN campus_users cu ON s.user_id = cu.id AND s.user_type = 'campus'
+        LEFT JOIN window_staff_users wsu ON s.user_id = wsu.id AND s.user_type = 'window_staff'
+        LEFT JOIN windows w ON s.restaurant_id = w.id
+        WHERE (s.title LIKE CONCAT('%', #{keyword}, '%') 
+               OR s.content LIKE CONCAT('%', #{keyword}, '%'))
+        ORDER BY s.created_at DESC
+        <if test="limit != null">
+            LIMIT #{limit}
+        </if>
+    </select>
+
+    <!-- 软删除建议 -->
+    <update id="softDeleteByIds">
+        UPDATE suggestions 
+        SET status = 'deleted', updated_at = #{updateTime}
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <!-- 检查用户是否可以提交建议（防止频繁提交） -->
+    <select id="canUserSubmitSuggestion" resultType="java.lang.Boolean">
+        SELECT CASE WHEN COUNT(*) = 0 THEN TRUE ELSE FALSE END
+        FROM suggestions
+        WHERE user_id = #{userId}
+        AND created_at > DATE_SUB(NOW(), INTERVAL #{minutes} MINUTE)
+    </select>
+
+    <!-- 查询用于导出的建议数据 -->
+    <select id="selectExportSuggestions" resultMap="SuggestionDetailMap">
+        SELECT s.*,
+               CASE WHEN s.user_type = 'campus' THEN cu.username ELSE wsu.username END as username,
+               w.name as restaurant_name,
+               admin.username as replied_by_name
+        FROM suggestions s
+        LEFT JOIN campus_users cu ON s.user_id = cu.id AND s.user_type = 'campus'
+        LEFT JOIN window_staff_users wsu ON s.user_id = wsu.id AND s.user_type = 'window_staff'
+        LEFT JOIN windows w ON s.restaurant_id = w.id
+        LEFT JOIN admin_users admin ON s.replied_by = admin.id
+        <where>
+            <if test="params.keyword != null and params.keyword != ''">
+                AND (s.title LIKE CONCAT('%', #{params.keyword}, '%') 
+                     OR s.content LIKE CONCAT('%', #{params.keyword}, '%'))
+            </if>
+            <if test="params.status != null and params.status != ''">
+                AND s.status = #{params.status}
+            </if>
+            <if test="params.type != null and params.type != ''">
+                AND s.type = #{params.type}
+            </if>
+            <if test="params.priority != null">
+                AND s.priority = #{params.priority}
+            </if>
+        </where>
+        ORDER BY s.created_at DESC
+    </select>
+
+    <!-- 查询建议统计信息 -->
+    <select id="selectSuggestionStatistics" resultType="java.util.Map">
+        SELECT 
+            COUNT(*) as total_count,
+            COUNT(CASE WHEN status = 'pending' THEN 1 END) as pending_count,
+            COUNT(CASE WHEN status = 'processing' THEN 1 END) as processing_count,
+            COUNT(CASE WHEN status = 'resolved' THEN 1 END) as resolved_count,
+            COUNT(CASE WHEN status = 'rejected' THEN 1 END) as rejected_count,
+            COUNT(CASE WHEN priority = 3 THEN 1 END) as high_priority_count,
+            COUNT(CASE WHEN DATE(created_at) = CURDATE() THEN 1 END) as today_count,
+            COUNT(CASE WHEN DATE(created_at) >= DATE_SUB(CURDATE(), INTERVAL 7 DAY) THEN 1 END) as week_count
+        FROM suggestions
+        <where>
+            <if test="params.startDate != null and params.startDate != ''">
+                AND created_at >= #{params.startDate}
+            </if>
+            <if test="params.endDate != null and params.endDate != ''">
+                AND created_at <![CDATA[<=]]> #{params.endDate}
+            </if>
+        </where>
+    </select>
+
+    <!-- 按状态统计建议数量 -->
+    <select id="countByStatus" resultType="java.util.Map">
+        SELECT 
+            status,
+            COUNT(*) as count
+        FROM suggestions
+        GROUP BY status
+        ORDER BY 
+            CASE status 
+                WHEN 'pending' THEN 1 
+                WHEN 'processing' THEN 2 
+                WHEN 'resolved' THEN 3 
+                WHEN 'rejected' THEN 4 
+                ELSE 5 
+            END
+    </select>
+
+    <!-- 按类型统计建议数量 -->
+    <select id="countByType" resultType="java.util.Map">
+        SELECT 
+            type,
+            COUNT(*) as count
+        FROM suggestions
+        GROUP BY type
+        ORDER BY count DESC
+    </select>
+
+    <!-- 按优先级统计建议数量 -->
+    <select id="countByPriority" resultType="java.util.Map">
+        SELECT 
+            priority,
+            COUNT(*) as count
+        FROM suggestions
+        GROUP BY priority
+        ORDER BY priority DESC
+    </select>
+
+    <!-- 按餐厅统计建议数量 -->
+    <select id="countByRestaurant" resultType="java.util.Map">
+        SELECT 
+            w.name as restaurant_name,
+            COUNT(s.id) as count
+        FROM suggestions s
+        LEFT JOIN windows w ON s.restaurant_id = w.id
+        WHERE s.restaurant_id IS NOT NULL
+        GROUP BY s.restaurant_id, w.name
+        ORDER BY count DESC
+        <if test="limit != null">
+            LIMIT #{limit}
+        </if>
+    </select>
+
+    <!-- 查询建议处理时效统计 -->
+    <select id="selectProcessingTimeStats" resultType="java.util.Map">
+        SELECT 
+            AVG(TIMESTAMPDIFF(HOUR, created_at, replied_at)) as avg_response_hours,
+            MIN(TIMESTAMPDIFF(HOUR, created_at, replied_at)) as min_response_hours,
+            MAX(TIMESTAMPDIFF(HOUR, created_at, replied_at)) as max_response_hours,
+            COUNT(CASE WHEN TIMESTAMPDIFF(HOUR, created_at, replied_at) <![CDATA[<=]]> 24 THEN 1 END) as within_24h_count,
+            COUNT(CASE WHEN replied_at IS NOT NULL THEN 1 END) as total_replied_count
+        FROM suggestions
+        WHERE replied_at IS NOT NULL
+        <if test="params.startDate != null and params.startDate != ''">
+            AND created_at >= #{params.startDate}
+        </if>
+        <if test="params.endDate != null and params.endDate != ''">
+            AND created_at <![CDATA[<=]]> #{params.endDate}
+        </if>
+    </select>
+
+    <!-- 查询用户满意度统计 -->
+    <select id="selectSatisfactionStats" resultType="java.util.Map">
+        SELECT 
+            COUNT(CASE WHEN status = 'resolved' THEN 1 END) as resolved_count,
+            COUNT(CASE WHEN status = 'rejected' THEN 1 END) as rejected_count,
+            COUNT(*) as total_count,
+            ROUND(COUNT(CASE WHEN status = 'resolved' THEN 1 END) * 100.0 / COUNT(*), 2) as satisfaction_rate
+        FROM suggestions
+        WHERE status IN ('resolved', 'rejected')
+        <if test="params.startDate != null and params.startDate != ''">
+            AND created_at >= #{params.startDate}
+        </if>
+        <if test="params.endDate != null and params.endDate != ''">
+            AND created_at <![CDATA[<=]]> #{params.endDate}
+        </if>
+    </select>
+
+    <!-- 查询建议趋势数据 -->
+    <select id="selectSuggestionTrends" resultType="java.util.Map">
+        SELECT 
+            DATE(created_at) as date,
+            COUNT(*) as count,
+            COUNT(CASE WHEN status = 'resolved' THEN 1 END) as resolved_count
+        FROM suggestions
+        <where>
+            <if test="params.startDate != null and params.startDate != ''">
+                AND created_at >= #{params.startDate}
+            </if>
+            <if test="params.endDate != null and params.endDate != ''">
+                AND created_at <![CDATA[<=]]> #{params.endDate}
+            </if>
+        </where>
+        GROUP BY DATE(created_at)
+        ORDER BY date DESC
+    </select>
+
+</mapper> 

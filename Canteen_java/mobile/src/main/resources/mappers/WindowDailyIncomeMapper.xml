@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo03.mapper.WindowDailyIncomeMapper">
+
+    <!-- 通用查询映射结果 -->
+    <resultMap id="BaseResultMap" type="com.example.demo03.entity.WindowDailyIncome">
+        <id column="id" property="id"/>
+        <result column="window_id" property="windowId"/>
+        <result column="income_date" property="incomeDate"/>
+        <result column="total_income" property="totalIncome"/>
+        <result column="order_income" property="orderIncome"/>
+        <result column="other_income" property="otherIncome"/>
+        <result column="total_orders" property="totalOrders"/>
+        <result column="avg_order_amount" property="avgOrderAmount"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <!-- 获取窗口指定日期的收入信息 -->
+    <select id="selectByWindowIdAndDate" resultMap="BaseResultMap">
+        SELECT *
+        FROM window_daily_income
+        WHERE window_id = #{windowId}
+          AND income_date = #{date}
+    </select>
+
+    <!-- 获取窗口指定日期范围的收入信息列表 -->
+    <select id="selectByWindowIdAndDateRange" resultMap="BaseResultMap">
+        SELECT *
+        FROM window_daily_income
+        WHERE window_id = #{windowId}
+          AND income_date >= #{startDate}
+          AND income_date &lt;= #{endDate}
+        ORDER BY income_date ASC
+    </select>
+
+    <!-- 获取窗口指定月份的收入总和 -->
+    <select id="sumMonthlyIncome" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(total_income), 0)
+        FROM window_daily_income
+        WHERE window_id = #{windowId}
+          AND YEAR(income_date) = #{year}
+          AND MONTH(income_date) = #{month}
+    </select>
+
+    <!-- 获取窗口指定日期范围内的收入统计 -->
+    <select id="getIncomeSummary" resultType="java.util.Map">
+        SELECT 
+            MIN(income_date) as start_date,
+            MAX(income_date) as end_date,
+            SUM(total_income) as total_income,
+            SUM(order_income) as order_income,
+            SUM(other_income) as other_income,
+            SUM(total_orders) as total_orders,
+            AVG(avg_order_amount) as avg_order_amount,
+            COUNT(*) as days_count
+        FROM window_daily_income
+        WHERE window_id = #{windowId}
+          AND income_date &gt;= #{startDate}
+          AND income_date &lt;= #{endDate}
+    </select>
+
+    <!-- 从窗口余额日志同步到每日收入表 -->
+    <insert id="syncFromBalanceLogs">
+        -- 同步窗口每日收入数据
+        INSERT INTO window_daily_income (
+            window_id, income_date, total_income, order_income, other_income, 
+            total_orders, avg_order_amount, created_at, updated_at
+        )
+        SELECT 
+            wbl.window_id,
+            DATE(wbl.create_time) as income_date,
+            SUM(wbl.amount) as total_income,
+            SUM(CASE WHEN wbl.source = 'order' THEN wbl.amount ELSE 0 END) as order_income,
+            SUM(CASE WHEN wbl.source != 'order' THEN wbl.amount ELSE 0 END) as other_income,
+            COUNT(DISTINCT CASE WHEN wbl.source = 'order' THEN wbl.id END) as total_orders,
+            CASE 
+                WHEN COUNT(DISTINCT CASE WHEN wbl.source = 'order' THEN wbl.id END) > 0 
+                THEN SUM(CASE WHEN wbl.source = 'order' THEN wbl.amount ELSE 0 END) / 
+                     COUNT(DISTINCT CASE WHEN wbl.source = 'order' THEN wbl.id END)
+                ELSE 0 
+            END as avg_order_amount,
+            NOW() as created_at,
+            NOW() as updated_at
+        FROM window_balance_logs wbl
+        WHERE wbl.type = 'income'
+          AND DATE(wbl.create_time) = #{date}
+        GROUP BY wbl.window_id, DATE(wbl.create_time)
+        ON DUPLICATE KEY UPDATE
+            total_income = VALUES(total_income),
+            order_income = VALUES(order_income),
+            other_income = VALUES(other_income),
+            total_orders = VALUES(total_orders),
+            avg_order_amount = VALUES(avg_order_amount),
+            updated_at = NOW()
+    </insert>
+</mapper> 

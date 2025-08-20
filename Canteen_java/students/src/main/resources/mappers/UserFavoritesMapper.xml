@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo02.mapper.UserFavoritesMapper">
+
+    <resultMap id="BaseResultMap" type="com.entity.user.UserFavorites">
+            <id property="id" column="id" jdbcType="BIGINT"/>
+            <result property="userId" column="user_id" jdbcType="BIGINT"/>
+            <result property="targetType" column="target_type" jdbcType="VARCHAR"/>
+            <result property="targetId" column="target_id" jdbcType="BIGINT"/>
+            <result property="createdAt" column="created_at" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id,user_id,target_type,
+        target_id,created_at
+    </sql>
+
+    <!-- 分页查询用户收藏列表 -->
+    <select id="getUserFavoritesPage" resultType="java.util.Map">
+        SELECT 
+            uf.id,
+            uf.target_type as targetType,
+            uf.target_id as targetId,
+            uf.created_at as createdAt,
+            CASE 
+                WHEN uf.target_type = 'dish' THEN d.name
+                WHEN uf.target_type = 'restaurant' THEN r.name
+                WHEN uf.target_type = 'window' THEN w.name
+                ELSE 'Unknown'
+            END as targetName,
+            CASE 
+                WHEN uf.target_type = 'dish' THEN d.image
+                WHEN uf.target_type = 'restaurant' THEN r.image_url
+                WHEN uf.target_type = 'window' THEN NULL
+                ELSE NULL
+            END as targetImage,
+            CASE 
+                WHEN uf.target_type = 'dish' THEN d.price
+                WHEN uf.target_type = 'restaurant' THEN NULL
+                WHEN uf.target_type = 'window' THEN NULL
+                ELSE NULL
+            END as targetPrice,
+            CASE 
+                WHEN uf.target_type = 'dish' THEN d.description
+                WHEN uf.target_type = 'restaurant' THEN r.description
+                WHEN uf.target_type = 'window' THEN w.description
+                ELSE NULL
+            END as targetDescription,
+            -- 添加菜品额外信息
+            CASE 
+                WHEN uf.target_type = 'dish' THEN d.rating
+                ELSE NULL
+            END as rating,
+            CASE 
+                WHEN uf.target_type = 'dish' THEN d.sales_count
+                ELSE NULL
+            END as monthlySales,
+            CASE 
+                WHEN uf.target_type = 'dish' THEN d.tags
+                ELSE NULL
+            END as tags,
+            -- 添加餐厅和窗口信息
+            CASE 
+                WHEN uf.target_type = 'dish' THEN (
+                    SELECT rest.name FROM restaurants rest 
+                    INNER JOIN windows win ON rest.id = win.restaurant_id 
+                    WHERE win.id = d.main_window_id LIMIT 1
+                )
+                WHEN uf.target_type = 'restaurant' THEN r.name
+                ELSE NULL
+            END as canteenName,
+            CASE 
+                WHEN uf.target_type = 'dish' THEN (
+                    SELECT win.name FROM windows win 
+                    WHERE win.id = d.main_window_id LIMIT 1
+                )
+                WHEN uf.target_type = 'window' THEN w.name
+                ELSE NULL
+            END as windowName
+        FROM user_favorites uf
+        LEFT JOIN dishes d ON uf.target_type = 'dish' AND uf.target_id = d.id
+        LEFT JOIN restaurants r ON uf.target_type = 'restaurant' AND uf.target_id = r.id
+        LEFT JOIN windows w ON uf.target_type = 'window' AND uf.target_id = w.id
+        WHERE uf.user_id = #{userId}
+        <if test="targetType != null and targetType != ''">
+            AND uf.target_type = #{targetType}
+        </if>
+        ORDER BY uf.created_at DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <!-- 统计用户收藏数量 -->
+    <select id="countUserFavorites" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM user_favorites uf
+        WHERE uf.user_id = #{userId}
+        <if test="targetType != null and targetType != ''">
+            AND uf.target_type = #{targetType}
+        </if>
+    </select>
+
+    <!-- 检查是否已收藏 -->
+    <select id="checkFavoriteExists" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM user_favorites
+        WHERE user_id = #{userId} 
+        AND target_type = #{targetType} 
+        AND target_id = #{targetId}
+    </select>
+
+    <!-- 添加收藏（防重复） -->
+    <insert id="addFavorite">
+        INSERT INTO user_favorites (user_id, target_type, target_id, created_at)
+        VALUES (#{userId}, #{targetType}, #{targetId}, NOW())
+        ON DUPLICATE KEY UPDATE created_at = NOW()
+    </insert>
+
+    <!-- 取消收藏 -->
+    <delete id="removeFavorite">
+        DELETE FROM user_favorites
+        WHERE user_id = #{userId} 
+        AND target_type = #{targetType} 
+        AND target_id = #{targetId}
+    </delete>
+
+    <!-- 获取用户收藏统计 -->
+    <select id="getUserFavoriteStats" resultType="java.util.Map">
+        SELECT 
+            COUNT(*) as totalFavorites,
+            SUM(CASE WHEN target_type = 'dish' THEN 1 ELSE 0 END) as dishCount,
+            SUM(CASE WHEN target_type = 'restaurant' THEN 1 ELSE 0 END) as restaurantCount,
+            SUM(CASE WHEN target_type = 'window' THEN 1 ELSE 0 END) as windowCount,
+            DATE(MAX(created_at)) as lastFavoriteDate
+        FROM user_favorites
+        WHERE user_id = #{userId}
+    </select>
+
+</mapper> 

@@ -1,0 +1,441 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.PointsExchangeAdminMapper">
+    
+    <!-- 获取兑换码信息（Admin端） -->
+    <select id="getExchangeCodeInfo" resultType="Map">
+        SELECT 
+            er.id as record_id,
+            er.user_id,
+            cu.username,
+            cu.nickname,
+            er.item_id,
+            ei.name as item_name,
+            ei.category as item_category,
+            ei.exchange_location,
+            er.quantity,
+            er.points_used,
+            er.exchange_code,
+            er.status,
+            er.generated_at,
+            er.expires_at,
+            er.claimed_at,
+            er.claim_location,
+            er.claim_staff_id,
+            ec.verification_count,
+            ec.last_verified_at,
+            CASE 
+                WHEN er.status = 'pending' AND er.expires_at &lt; NOW() THEN 'expired'
+                ELSE er.status
+            END as current_status
+        FROM exchange_records er
+        LEFT JOIN exchange_items ei ON er.item_id = ei.id
+        LEFT JOIN exchange_codes ec ON ec.record_id = er.id
+        LEFT JOIN campus_users cu ON er.user_id = cu.id
+        WHERE er.exchange_code = #{exchangeCode}
+    </select>
+    
+    <!-- 确认兑换记录（领取物品） -->
+    <update id="claimExchangeRecord">
+        UPDATE exchange_records 
+        SET status = 'claimed',
+            claimed_at = NOW(),
+            claim_staff_id = #{staffId},
+            claim_location = #{claimLocation},
+            updated_at = NOW()
+        WHERE id = #{recordId} AND status = 'pending'
+    </update>
+    
+    <!-- 更新兑换码验证次数 -->
+    <update id="updateExchangeCodeVerification">
+        UPDATE exchange_codes 
+        SET verification_count = verification_count + 1,
+            last_verified_at = NOW()
+        WHERE code = #{exchangeCode}
+    </update>
+    
+    <!-- 获取兑换记录列表（Admin端） -->
+    <select id="getExchangeRecordsForAdmin" resultType="Map">
+        SELECT 
+            er.id,
+            er.user_id,
+            cu.username,
+            cu.nickname,
+            er.item_id,
+            ei.name as item_name,
+            ei.category as item_category,
+            ei.image as item_image,
+            er.quantity,
+            er.points_used,
+            er.exchange_code,
+            er.status,
+            er.generated_at,
+            er.expires_at,
+            er.claimed_at,
+            er.claim_location,
+            er.claim_staff_id,
+            cs.real_name as claim_staff_name,
+            er.remark,
+            er.created_at,
+            er.updated_at,
+            CASE 
+                WHEN er.status = 'pending' AND er.expires_at &lt; NOW() THEN 'expired'
+                ELSE er.status
+            END as current_status
+        FROM exchange_records er
+        LEFT JOIN exchange_items ei ON er.item_id = ei.id
+        LEFT JOIN campus_users cu ON er.user_id = cu.id
+        LEFT JOIN campus_users cs ON er.claim_staff_id = cs.id
+        WHERE 1=1
+        <if test="status != null and status != ''">
+            <choose>
+                <when test="status == 'expired'">
+                    AND er.status = 'pending' AND er.expires_at &lt; NOW()
+                </when>
+                <otherwise>
+                    AND er.status = #{status}
+                </otherwise>
+            </choose>
+        </if>
+        <if test="category != null and category != ''">
+            AND ei.category = #{category}
+        </if>
+        <if test="username != null and username != ''">
+            AND (cu.username LIKE CONCAT('%', #{username}, '%') 
+                 OR cu.nickname LIKE CONCAT('%', #{username}, '%'))
+        </if>
+        <if test="startDate != null and startDate != ''">
+            AND DATE(er.created_at) &gt;= #{startDate}
+        </if>
+        <if test="endDate != null and endDate != ''">
+            AND DATE(er.created_at) &lt;= #{endDate}
+        </if>
+        ORDER BY er.created_at DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <!-- 统计某物品的兑换记录数量 -->
+    <select id="countRecordsByItemId" parameterType="Long" resultType="Long">
+        SELECT COUNT(*) FROM exchange_records WHERE item_id = #{itemId}
+    </select>
+
+    <!-- 物理删除兑换物品（仅当无关联记录时调用） -->
+    <delete id="deleteExchangeItem" parameterType="Long">
+        DELETE FROM exchange_items WHERE id = #{itemId}
+    </delete>
+    
+    <!-- 统计兑换记录总数（Admin端） -->
+    <select id="countExchangeRecordsForAdmin" resultType="Long">
+        SELECT COUNT(*)
+        FROM exchange_records er
+        LEFT JOIN exchange_items ei ON er.item_id = ei.id
+        LEFT JOIN campus_users cu ON er.user_id = cu.id
+        WHERE 1=1
+        <if test="status != null and status != ''">
+            <choose>
+                <when test="status == 'expired'">
+                    AND er.status = 'pending' AND er.expires_at &lt; NOW()
+                </when>
+                <otherwise>
+                    AND er.status = #{status}
+                </otherwise>
+            </choose>
+        </if>
+        <if test="category != null and category != ''">
+            AND ei.category = #{category}
+        </if>
+        <if test="username != null and username != ''">
+            AND (cu.username LIKE CONCAT('%', #{username}, '%') 
+                 OR cu.nickname LIKE CONCAT('%', #{username}, '%'))
+        </if>
+        <if test="startDate != null and startDate != ''">
+            AND DATE(er.created_at) &gt;= #{startDate}
+        </if>
+        <if test="endDate != null and endDate != ''">
+            AND DATE(er.created_at) &lt;= #{endDate}
+        </if>
+    </select>
+    
+    <!-- 获取兑换物品列表（Admin端） -->
+    <select id="getExchangeItemsForAdmin" resultType="Map">
+        SELECT 
+            ei.id,
+            ei.name,
+            ei.code,
+            ei.description,
+            ei.category,
+            ei.points_required,
+            ei.original_price,
+            ei.image,
+            ei.pattern_image,
+            ei.images,
+            ei.stock,
+            ei.sales_count,
+            ei.brand,
+            ei.specifications,
+            ei.weight,
+            ei.tags,
+            ei.is_featured,
+            ei.is_new,
+            ei.is_hot,
+            ei.sort,
+            ei.status,
+            ei.valid_days,
+            ei.exchange_location,
+            ei.remark,
+            ei.created_at,
+            ei.updated_at,
+            COALESCE(stats.pending_count, 0) as pending_count,
+            COALESCE(stats.claimed_count, 0) as claimed_count,
+            COALESCE(stats.total_points_used, 0) as total_points_used
+        FROM exchange_items ei
+        LEFT JOIN (
+            SELECT 
+                item_id,
+                COUNT(CASE WHEN status = 'pending' THEN 1 END) as pending_count,
+                COUNT(CASE WHEN status = 'claimed' THEN 1 END) as claimed_count,
+                SUM(points_used) as total_points_used
+            FROM exchange_records 
+            GROUP BY item_id
+        ) stats ON ei.id = stats.item_id
+        WHERE 1=1
+        <if test="category != null and category != 'all'">
+            AND ei.category = #{category}
+        </if>
+        <if test="status != null and status != ''">
+            AND ei.status = #{status}
+        </if>
+        <choose>
+            <when test="orderBy == 'points_asc'">
+                ORDER BY ei.points_required ASC
+            </when>
+            <when test="orderBy == 'points_desc'">
+                ORDER BY ei.points_required DESC
+            </when>
+            <when test="orderBy == 'sales_desc'">
+                ORDER BY ei.sales_count DESC
+            </when>
+            <when test="orderBy == 'stock_asc'">
+                ORDER BY ei.stock ASC
+            </when>
+            <when test="orderBy == 'stock_desc'">
+                ORDER BY ei.stock DESC
+            </when>
+            <when test="orderBy == 'created_desc'">
+                ORDER BY ei.created_at DESC
+            </when>
+            <otherwise>
+                ORDER BY ei.sort ASC, ei.is_featured DESC, ei.is_hot DESC, ei.is_new DESC
+            </otherwise>
+        </choose>
+        LIMIT #{offset}, #{size}
+    </select>
+    
+    <!-- 统计兑换物品总数（Admin端） -->
+    <select id="countExchangeItemsForAdmin" resultType="Long">
+        SELECT COUNT(*)
+        FROM exchange_items ei
+        WHERE 1=1
+        <if test="category != null and category != 'all'">
+            AND ei.category = #{category}
+        </if>
+        <if test="status != null and status != ''">
+            AND ei.status = #{status}
+        </if>
+    </select>
+    
+    <!-- 根据ID获取兑换物品详情（Admin端） -->
+    <select id="getExchangeItemByIdForAdmin" parameterType="Long" resultType="Map">
+        SELECT 
+            ei.id,
+            ei.name,
+            ei.code,
+            ei.description,
+            ei.category,
+            ei.points_required,
+            ei.original_price,
+            ei.image,
+            ei.pattern_image,
+            ei.images,
+            ei.stock,
+            ei.sales_count,
+            ei.brand,
+            ei.specifications,
+            ei.weight,
+            ei.tags,
+            ei.is_featured,
+            ei.is_new,
+            ei.is_hot,
+            ei.sort,
+            ei.status,
+            ei.valid_days,
+            ei.exchange_location,
+            ei.remark,
+            ei.created_at,
+            ei.updated_at
+        FROM exchange_items ei
+        WHERE ei.id = #{itemId}
+    </select>
+    
+    <!-- 插入兑换物品 -->
+    <insert id="insertExchangeItem">
+        INSERT INTO exchange_items (
+            name, code, description, category, points_required, original_price,
+            image, pattern_image, images, stock, brand, specifications, weight, tags,
+            is_featured, is_new, is_hot, sort, status, valid_days,
+            exchange_location, remark, created_at, updated_at
+        ) VALUES (
+            #{itemData.name}, #{code}, #{itemData.description}, #{itemData.category}, 
+            #{itemData.pointsRequired}, #{itemData.originalPrice},
+            NULLIF(#{itemData.image}, ''), NULLIF(#{itemData.patternImage}, ''), NULLIF(#{itemData.images}, ''), COALESCE(#{itemData.stock}, 0),
+            NULLIF(#{itemData.brand}, ''), NULLIF(#{itemData.specifications}, ''), #{itemData.weight}, NULLIF(#{itemData.tags}, ''),
+            COALESCE(#{itemData.isFeatured}, 0), COALESCE(#{itemData.isNew}, 0), 
+            COALESCE(#{itemData.isHot}, 0), COALESCE(#{itemData.sort}, 0),
+            COALESCE(#{itemData.status}, 'active'), COALESCE(#{itemData.validDays}, 30),
+            COALESCE(#{itemData.exchangeLocation}, '食堂服务台'), #{itemData.remark},
+            NOW(), NOW()
+        )
+    </insert>
+    
+    <!-- 更新兑换物品 -->
+    <update id="updateExchangeItem">
+        UPDATE exchange_items 
+        SET 
+            <if test="itemData.name != null">name = #{itemData.name},</if>
+            <if test="itemData.description != null">description = #{itemData.description},</if>
+            <if test="itemData.category != null">category = #{itemData.category},</if>
+            <if test="itemData.pointsRequired != null">points_required = #{itemData.pointsRequired},</if>
+            <if test="itemData.originalPrice != null">original_price = #{itemData.originalPrice},</if>
+            <if test="itemData.image != null">image = NULLIF(#{itemData.image}, ''),</if>
+            <if test="itemData.patternImage != null">pattern_image = NULLIF(#{itemData.patternImage}, ''),</if>
+            <if test="itemData.images != null">images = NULLIF(#{itemData.images}, ''),</if>
+            <if test="itemData.stock != null">stock = #{itemData.stock},</if>
+            <if test="itemData.brand != null">brand = NULLIF(#{itemData.brand}, ''),</if>
+            <if test="itemData.specifications != null">specifications = NULLIF(#{itemData.specifications}, ''),</if>
+            <if test="itemData.weight != null">weight = #{itemData.weight},</if>
+            <if test="itemData.tags != null">tags = NULLIF(#{itemData.tags}, ''),</if>
+            <if test="itemData.isFeatured != null">is_featured = #{itemData.isFeatured},</if>
+            <if test="itemData.isNew != null">is_new = #{itemData.isNew},</if>
+            <if test="itemData.isHot != null">is_hot = #{itemData.isHot},</if>
+            <if test="itemData.sort != null">sort = #{itemData.sort},</if>
+            <if test="itemData.status != null">status = #{itemData.status},</if>
+            <if test="itemData.validDays != null">valid_days = #{itemData.validDays},</if>
+            <if test="itemData.exchangeLocation != null">exchange_location = #{itemData.exchangeLocation},</if>
+            <if test="itemData.remark != null">remark = #{itemData.remark},</if>
+            updated_at = NOW()
+        WHERE id = #{itemId}
+    </update>
+    
+    <!-- 更新物品状态 -->
+    <update id="updateItemStatus">
+        UPDATE exchange_items 
+        SET status = #{status},
+            updated_at = NOW()
+        WHERE id = #{itemId}
+    </update>
+    
+    <!-- 更新物品库存 -->
+    <update id="updateItemStock">
+        UPDATE exchange_items 
+        SET 
+            <choose>
+                <when test="operation == 'set'">
+                    stock = #{stock}
+                </when>
+                <when test="operation == 'add'">
+                    stock = stock + #{stock}
+                </when>
+                <when test="operation == 'subtract'">
+                    stock = GREATEST(stock - #{stock}, 0)
+                </when>
+            </choose>,
+            updated_at = NOW()
+        WHERE id = #{itemId}
+    </update>
+    
+    <!-- 获取兑换统计概览 -->
+    <select id="getExchangeStatisticsOverview" resultType="Map">
+        SELECT 
+            -- 总体统计
+            COALESCE(COUNT(*), 0) as total_exchanges,
+            COALESCE(SUM(points_used), 0) as total_points_used,
+            COALESCE(COUNT(DISTINCT user_id), 0) as unique_users,
+            COALESCE(COUNT(DISTINCT item_id), 0) as unique_items,
+            
+            -- 状态统计
+            COALESCE(COUNT(CASE WHEN status = 'pending' THEN 1 END), 0) as pending_count,
+            COALESCE(COUNT(CASE WHEN status = 'claimed' THEN 1 END), 0) as claimed_count,
+            COALESCE(COUNT(CASE WHEN status = 'expired' OR (status = 'pending' AND expires_at &lt; NOW()) THEN 1 END), 0) as expired_count,
+            COALESCE(COUNT(CASE WHEN status = 'cancelled' THEN 1 END), 0) as cancelled_count,
+            
+            -- 时间范围统计
+            COALESCE(COUNT(CASE WHEN DATE(created_at) = CURDATE() THEN 1 END), 0) as today_count,
+            COALESCE(COUNT(CASE WHEN created_at &gt;= DATE_SUB(NOW(), INTERVAL #{days} DAY) THEN 1 END), 0) as period_count,
+            
+            -- 成功率
+            CASE 
+                WHEN COUNT(*) > 0 THEN 
+                    ROUND(COUNT(CASE WHEN status = 'claimed' THEN 1 END) * 100.0 / COUNT(*), 2)
+                ELSE 0 
+            END as success_rate
+        FROM exchange_records 
+        WHERE created_at &gt;= DATE_SUB(NOW(), INTERVAL #{days} DAY)
+    </select>
+    
+    <!-- 获取物品统计 -->
+    <select id="getItemStatistics" resultType="Map">
+        SELECT 
+            ei.id,
+            ei.name,
+            ei.category,
+            ei.points_required,
+            ei.stock,
+            ei.sales_count,
+            COALESCE(stats.exchange_count, 0) as period_exchange_count,
+            COALESCE(stats.points_consumed, 0) as period_points_consumed,
+            COALESCE(stats.unique_users, 0) as period_unique_users,
+            COALESCE(stats.pending_count, 0) as pending_count,
+            COALESCE(stats.claimed_count, 0) as claimed_count,
+            CASE 
+                WHEN COALESCE(stats.exchange_count, 0) > 0 THEN 
+                    ROUND(COALESCE(stats.claimed_count, 0) * 100.0 / stats.exchange_count, 2)
+                ELSE 0 
+            END as claim_rate
+        FROM exchange_items ei
+        LEFT JOIN (
+            SELECT 
+                item_id,
+                COUNT(*) as exchange_count,
+                SUM(points_used) as points_consumed,
+                COUNT(DISTINCT user_id) as unique_users,
+                COUNT(CASE WHEN status = 'pending' THEN 1 END) as pending_count,
+                COUNT(CASE WHEN status = 'claimed' THEN 1 END) as claimed_count
+            FROM exchange_records 
+            WHERE created_at &gt;= DATE_SUB(NOW(), INTERVAL #{days} DAY)
+            GROUP BY item_id
+        ) stats ON ei.id = stats.item_id
+        WHERE ei.status = 'active'
+        <choose>
+            <when test="orderBy == 'sales_desc'">
+                ORDER BY ei.sales_count DESC
+            </when>
+            <when test="orderBy == 'period_exchange_desc'">
+                ORDER BY COALESCE(stats.exchange_count, 0) DESC
+            </when>
+            <when test="orderBy == 'points_desc'">
+                ORDER BY COALESCE(stats.points_consumed, 0) DESC
+            </when>
+            <when test="orderBy == 'claim_rate_desc'">
+                ORDER BY claim_rate DESC
+            </when>
+            <when test="orderBy == 'stock_asc'">
+                ORDER BY ei.stock ASC
+            </when>
+            <otherwise>
+                ORDER BY COALESCE(stats.exchange_count, 0) DESC
+            </otherwise>
+        </choose>
+        LIMIT #{limit}
+    </select>
+    
+</mapper> 

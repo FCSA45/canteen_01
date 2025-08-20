@@ -1,0 +1,134 @@
+﻿spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/canteen_new?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=utf-8&allowPublicKeyRetrieval=true
+    username: root
+    password: 123456
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 10MB
+      max-request-size: 50MB
+      file-size-threshold: 2KB
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQL8Dialect
+  # Redis閰嶇疆
+  data:
+    redis:
+      enabled: false
+      host: localhost
+      port: 6379
+      database: 0
+      timeout: 3000
+      lettuce:
+        pool:
+          max-active: 200
+          max-wait: -1
+          max-idle: 10
+          min-idle: 0
+
+# Jackson鏃堕棿鏍煎紡閰嶇疆
+jackson:
+  date-format: yyyy-MM-dd HH:mm:ss
+  time-zone: GMT+8
+
+# ANSI棰滆壊杈撳嚭
+output:
+  ansi:
+    enabled: ALWAYS
+
+# 鏈嶅姟鍣ㄩ厤缃?- 绐楀彛闃垮Ж绔娇鐢?084绔彛
+server:
+  port: 8084
+
+# 鏃ュ織閰嶇疆
+logging:
+  level:
+    com.example.demo03: DEBUG
+    org.apache.ibatis: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{50} - %msg%n"
+
+# MyBatis-Plus閰嶇疆
+mybatis-plus:
+  # Mapper XML鏂囦欢浣嶇疆
+  mapper-locations: classpath:mappers/*.xml
+  # 瀹炰綋绫诲寘璺緞
+  type-aliases-package: com.example.demo03.entity,com.example.demo03.dto
+  configuration:
+    # 寮€鍚┘宄板懡鍚嶈浆鎹?
+    map-underscore-to-camel-case: true
+    # 鏃ュ織瀹炵幇
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    # 寮€鍚疢yBatis浜岀骇缂撳瓨
+    cache-enabled: true
+    # 閰嶇疆榛樿鐨勬墽琛屽櫒
+    default-executor-type: reuse
+    # 閰嶇疆鑾峰彇鏁版嵁搴撹嚜澧炰富閿€?
+    use-generated-keys: true
+  global-config:
+    # 鍏抽棴banner
+    banner: false
+    db-config:
+      # 涓婚敭绫诲瀷
+      id-type: auto
+      # 琛ㄥ悕涓嬪垝绾胯浆鎹?
+      table-underline: true
+      # 閫昏緫鍒犻櫎閰嶇疆
+      logic-delete-field: deletedAt  # 鍏ㄥ眬閫昏緫鍒犻櫎瀛楁鍚?
+      logic-delete-value: now()      # 閫昏緫鍒犻櫎鍊硷紙鍒犻櫎鏃惰缃负褰撳墠鏃堕棿锛?
+      logic-not-delete-value: null   # 閫昏緫鏈垹闄ゅ€硷紙NULL琛ㄧず鏈垹闄わ級
+
+# Management绔偣閰嶇疆
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+  endpoint:
+    health:
+      show-details: always
+
+# JWT閰嶇疆
+jwt:
+  # 瀵嗛挜 (涓庡鐢熺淇濇寔涓€鑷?
+  secret: M0PKKI6pYGVWWfDZw90a0lTpGYX1d4AQ
+  # 浠ょ墝杩囨湡鏃堕棿(绉? 24灏忔椂
+  expiration: 86400
+
+# 鑷畾涔変笟鍔￠厤缃?
+business:
+  # 璁㈠崟閰嶇疆
+  order:
+    timeout-minutes: 30
+    max-items: 20
+  # 搴撳瓨閰嶇疆  
+  inventory:
+    warning-threshold: 10
+    critical-threshold: 0
+
+minio:
+  endpoint: http://60.205.136.133:9000
+  access-key: minioadmin
+  secret-key: minioadmin
+  bucket-name: guet
+
+
+# 閭欢鏈嶅姟閰嶇疆
+email:
+  sender-email: 2380567063@qq.com  # 璇锋浛鎹负鎮ㄧ殑QQ閭
+  auth-code: nhziwrphkbqldhgi         # 鎮ㄦ彁渚涚殑鎺堟潈鐮?
+  smtp-host: smtp.qq.com
+  smtp-port: 465
+  sender-name: GUET鏅烘収椋熷爞

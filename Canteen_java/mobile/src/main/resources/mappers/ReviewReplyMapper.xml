@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo03.mapper.ReviewReplyMapper">
+
+    <!-- 基础结果映射 -->
+    <resultMap id="BaseResultMap" type="com.example.demo03.entity.ReviewReply">
+        <id column="id" property="id" />
+        <result column="review_id" property="reviewId" />
+        <result column="user_id" property="userId" />
+        <result column="user_type" property="userType" />
+        <result column="parent_id" property="parentId" />
+        <result column="content" property="content" />
+        <result column="status" property="status" />
+        <result column="created_at" property="createdAt" />
+        <result column="updated_at" property="updatedAt" />
+    </resultMap>
+
+    <!-- 获取评价回复列表（带用户信息） -->
+    <select id="selectReviewRepliesWithUserInfo" resultType="map">
+        SELECT 
+            rr.*,
+            CASE 
+                WHEN rr.user_type = 'campus' THEN COALESCE(cu.real_name, cu.username)
+                WHEN rr.user_type = 'window_staff' THEN wsu.real_name
+                WHEN rr.user_type = 'admin' THEN au.real_name
+                ELSE '未知用户'
+            END as user_name,
+            CASE 
+                WHEN rr.user_type = 'campus' THEN cu.avatar
+                WHEN rr.user_type = 'window_staff' THEN wsu.avatar
+                WHEN rr.user_type = 'admin' THEN au.avatar
+                ELSE ''
+            END as user_avatar,
+            CASE 
+                WHEN rr.user_type = 'window_staff' THEN '窗口商家'
+                WHEN rr.user_type = 'admin' THEN '管理员'
+                WHEN rr.user_type = 'campus' THEN '顾客'
+                ELSE '其他'
+            END as user_role_name
+        FROM review_replies rr
+        LEFT JOIN campus_users cu ON rr.user_id = cu.id AND rr.user_type = 'campus'
+        LEFT JOIN window_staff_users wsu ON rr.user_id = wsu.id AND rr.user_type = 'window_staff'
+        LEFT JOIN admin_users au ON rr.user_id = au.id AND rr.user_type = 'admin'
+        WHERE rr.review_id = #{reviewId}
+        AND rr.status = 'normal'
+        ORDER BY rr.created_at ASC
+    </select>
+
+    <!-- 获取窗口回复统计 -->
+    <select id="selectWindowReplyStats" resultType="map">
+        SELECT 
+            COUNT(*) as total_replies,
+            COUNT(CASE WHEN rr.user_type = 'window_staff' THEN 1 END) as merchant_replies,
+            COUNT(CASE WHEN rr.user_type = 'campus' THEN 1 END) as user_replies,
+            COUNT(CASE WHEN rr.user_type = 'admin' THEN 1 END) as admin_replies,
+            COALESCE(AVG(TIMESTAMPDIFF(HOUR, r.created_at, rr.created_at)), 0) as avg_response_time_hours
+        FROM review_replies rr
+        INNER JOIN reviews r ON rr.review_id = r.id
+        WHERE r.window_id = #{windowId}
+        AND rr.status = 'normal'
+        AND r.status != 'deleted'
+        <if test="dateStart != null and dateStart != ''">
+            AND DATE(rr.created_at) >= #{dateStart}
+        </if>
+        <if test="dateEnd != null and dateEnd != ''">
+            AND DATE(rr.created_at) &lt;= #{dateEnd}
+        </if>
+    </select>
+
+    <!-- 获取餐厅回复统计 -->
+    <select id="selectRestaurantReplyStats" resultType="map">
+        SELECT 
+            COUNT(*) as total_replies,
+            COUNT(CASE WHEN rr.user_type = 'window_staff' THEN 1 END) as merchant_replies,
+            COUNT(CASE WHEN rr.user_type = 'campus' THEN 1 END) as user_replies,
+            COUNT(CASE WHEN rr.user_type = 'admin' THEN 1 END) as admin_replies,
+            COALESCE(AVG(TIMESTAMPDIFF(HOUR, r.created_at, rr.created_at)), 0) as avg_response_time_hours
+        FROM review_replies rr
+        INNER JOIN reviews r ON rr.review_id = r.id
+        WHERE r.restaurant_id = #{restaurantId}
+        AND rr.status = 'normal'
+        AND r.status != 'deleted'
+        <if test="dateStart != null and dateStart != ''">
+            AND DATE(rr.created_at) >= #{dateStart}
+        </if>
+        <if test="dateEnd != null and dateEnd != ''">
+            AND DATE(rr.created_at) &lt;= #{dateEnd}
+        </if>
+    </select>
+
+    <!-- 检查窗口工作人员回复权限 -->
+    <select id="checkWindowStaffReplyPermission" resultType="boolean">
+        SELECT COUNT(*) > 0
+        FROM reviews r
+        INNER JOIN window_staff_users wsu ON r.window_id = wsu.window_id
+        WHERE r.id = #{reviewId}
+        AND wsu.id = #{userId}
+        AND r.status != 'deleted'
+        AND wsu.status = 'active'
+    </select>
+
+    <!-- 检查学生回复权限 -->
+    <select id="checkStudentReplyPermission" resultType="boolean">
+        SELECT COUNT(*) > 0
+        FROM reviews r
+        WHERE r.id = #{reviewId}
+        AND r.user_id = #{userId}
+        AND r.user_type = 'campus'
+        AND r.status != 'deleted'
+    </select>
+
+    <!-- 增加回复数量 -->
+    <update id="incrementReplyCount">
+        UPDATE reviews
+        SET reply_count = reply_count + 1,
+            updated_at = NOW()
+        WHERE id = #{reviewId}
+    </update>
+
+    <!-- 减少回复数量 -->
+    <update id="decrementReplyCount">
+        UPDATE reviews
+        SET reply_count = GREATEST(reply_count - 1, 0),
+            updated_at = NOW()
+        WHERE id = #{reviewId}
+    </update>
+
+</mapper> 

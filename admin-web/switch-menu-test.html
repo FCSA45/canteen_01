@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>菜单切换功能测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f5f5f5;
+        }
+        .test-container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            max-width: 600px;
+        }
+        .test-section {
+            margin-bottom: 20px;
+            padding: 15px;
+            border: 1px solid #e4e7ed;
+            border-radius: 6px;
+        }
+        button {
+            background: #409eff;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+        button:hover {
+            background: #337ab7;
+        }
+        .result {
+            margin-top: 10px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 4px;
+            font-family: monospace;
+            white-space: pre-wrap;
+        }
+        .error {
+            background: #fef0f0;
+            border: 1px solid #fecdca;
+            color: #f56c6c;
+        }
+        .success {
+            background: #f0f9ff;
+            border: 1px solid #b3d8ff;
+            color: #67c23a;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h2>菜单切换功能测试工具</h2>
+        <p>用于测试前端是否能正确调用菜单切换API</p>
+
+        <div class="test-section">
+            <h3>1. 测试API连接</h3>
+            <p>测试能否连接到后端API</p>
+            <button onclick="testConnection()">测试连接</button>
+            <div id="connectionResult" class="result"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>2. 获取菜单列表</h3>
+            <p>获取当前窗口的菜单列表</p>
+            <input type="number" id="windowId" placeholder="输入窗口ID" value="1">
+            <button onclick="getMenus()">获取菜单</button>
+            <div id="menusResult" class="result"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>3. 测试菜单切换</h3>
+            <p>测试切换菜单功能</p>
+            <input type="number" id="menuId" placeholder="输入菜单ID">
+            <button onclick="switchMenu()">切换菜单</button>
+            <div id="switchResult" class="result"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:9090/admin/menus';
+
+        async function testConnection() {
+            const resultDiv = document.getElementById('connectionResult');
+            resultDiv.textContent = '正在测试连接...';
+            
+            try {
+                const response = await fetch(`${API_BASE}`, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        // 这里可能需要添加认证headers
+                    }
+                });
+                
+                if (response.ok) {
+                    resultDiv.textContent = '✅ 连接成功！状态码: ' + response.status;
+                    resultDiv.className = 'result success';
+                } else {
+                    resultDiv.textContent = '❌ 连接失败！状态码: ' + response.status;
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.textContent = '❌ 连接错误: ' + error.message;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        async function getMenus() {
+            const resultDiv = document.getElementById('menusResult');
+            const windowId = document.getElementById('windowId').value;
+            
+            if (!windowId) {
+                resultDiv.textContent = '请输入窗口ID';
+                resultDiv.className = 'result error';
+                return;
+            }
+            
+            resultDiv.textContent = '正在获取菜单...';
+            
+            try {
+                const response = await fetch(`${API_BASE}?windowId=${windowId}&date=${new Date().toISOString().split('T')[0]}&mealType=lunch`, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok && data.code === 200) {
+                    resultDiv.textContent = '✅ 菜单数据:\n' + JSON.stringify(data.data, null, 2);
+                    resultDiv.className = 'result success';
+                } else {
+                    resultDiv.textContent = '❌ 获取失败:\n' + JSON.stringify(data, null, 2);
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.textContent = '❌ 请求错误: ' + error.message;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        async function switchMenu() {
+            const resultDiv = document.getElementById('switchResult');
+            const menuId = document.getElementById('menuId').value;
+            
+            if (!menuId) {
+                resultDiv.textContent = '请输入菜单ID';
+                resultDiv.className = 'result error';
+                return;
+            }
+            
+            resultDiv.textContent = '正在切换菜单...';
+            
+            try {
+                const response = await fetch(`${API_BASE}/${menuId}/switch-active`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok && data.code === 200) {
+                    resultDiv.textContent = '✅ 切换成功:\n' + JSON.stringify(data, null, 2);
+                    resultDiv.className = 'result success';
+                } else {
+                    resultDiv.textContent = '❌ 切换失败:\n' + JSON.stringify(data, null, 2);
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.textContent = '❌ 请求错误: ' + error.message;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        // 页面加载时自动测试连接
+        window.onload = function() {
+            console.log('测试页面已加载，开始自动测试连接...');
+        };
+    </script>
+</body>
+</html>

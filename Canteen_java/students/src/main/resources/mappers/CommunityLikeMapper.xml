@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo02.mapper.CommunityLikeMapper">
+
+    <!-- Result Map -->
+    <resultMap id="BaseResultMap" type="com.entity.community.CommunityLike">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="user_id" property="userId" jdbcType="BIGINT"/>
+        <result column="target_type" property="targetType" jdbcType="VARCHAR"/>
+        <result column="target_id" property="targetId" jdbcType="BIGINT"/>
+        <result column="status" property="status" jdbcType="BOOLEAN"/>
+        <result column="created_at" property="createdTime" jdbcType="TIMESTAMP"/>
+        <result column="updated_at" property="updatedTime" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- Base Columns -->
+    <sql id="Base_Column_List">
+        id, user_id, target_type, target_id, status, created_at, updated_at
+    </sql>
+
+    <!-- Select like by user and post -->
+    <select id="selectByUserAndPost" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM community_likes
+        WHERE user_id = #{userId} AND target_type = 'post' AND target_id = #{postId}
+        LIMIT 1
+    </select>
+
+    <!-- Select like by user and comment -->
+    <select id="selectByUserAndComment" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM community_likes
+        WHERE user_id = #{userId} AND target_type = 'comment' AND target_id = #{commentId}
+        LIMIT 1
+    </select>
+
+    <!-- Check user like for any target -->
+    <select id="selectUserLike" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM community_likes
+        WHERE user_id = #{userId} AND target_type = #{targetType} AND target_id = #{targetId}
+        LIMIT 1
+    </select>
+
+    <!-- Get user liked posts -->
+    <select id="selectUserLikedPosts" resultType="java.lang.Object">
+        SELECT p.* FROM community_posts p
+        INNER JOIN community_likes l ON p.id = l.target_id
+        WHERE l.user_id = #{userId} AND l.target_type = 'post' AND l.status = true
+        ORDER BY l.created_at DESC
+    </select>
+
+    <!-- Batch check like status -->
+    <select id="selectBatchLikeStatus" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM community_likes
+        WHERE user_id = #{userId} AND target_type = #{targetType} AND target_id IN
+        <foreach item="targetId" collection="targetIds" open="(" separator="," close=")">
+            #{targetId}
+        </foreach>
+        AND status = true
+    </select>
+
+    <!-- Count likes for target -->
+    <select id="countLikes" resultType="java.lang.Integer">
+        SELECT COUNT(*) FROM community_likes
+        WHERE target_type = #{targetType} AND target_id = #{targetId} AND status = true
+    </select>
+
+    <!-- Select likes by post -->
+    <select id="selectByPost" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM community_likes
+        WHERE target_type = 'post' AND target_id = #{postId} AND status = true
+        ORDER BY created_at DESC
+    </select>
+
+    <!-- Select likes by comment -->
+    <select id="selectByComment" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM community_likes
+        WHERE target_type = 'comment' AND target_id = #{commentId} AND status = true
+        ORDER BY created_at DESC
+    </select>
+
+    <!-- Insert like -->
+    <insert id="insert" parameterType="com.entity.community.CommunityLike" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO community_likes (user_id, target_type, target_id, status, created_at, updated_at)
+        VALUES (#{userId}, #{targetType}, #{targetId}, #{status}, NOW(), NOW())
+    </insert>
+
+    <!-- Update like (MyBatis-Plus passes entity as parameter name 'et') -->
+    <update id="updateById" parameterType="com.entity.community.CommunityLike">
+        UPDATE community_likes
+        SET status = #{et.status},
+            updated_at = NOW()
+        WHERE id = #{et.id}
+    </update>
+
+    <!-- Count likes by post -->
+    <select id="countByPost" parameterType="java.lang.Long" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM community_likes
+        WHERE target_type = 'post' AND target_id = #{postId} AND is_active = true
+    </select>
+
+    <!-- Count likes by comment -->
+    <select id="countByComment" parameterType="java.lang.Long" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM community_likes
+        WHERE target_type = 'comment' AND target_id = #{commentId} AND is_active = true
+    </select>
+
+    <!-- Select likes by user -->
+    <select id="selectByUser" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM community_likes
+        WHERE user_id = #{userId} AND status = true
+        ORDER BY created_at DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <!-- Count likes by user -->
+    <select id="countByUser" parameterType="java.lang.Long" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM community_likes
+        WHERE user_id = #{userId} AND status = true
+    </select>
+
+    <!-- Check if user liked post -->
+    <select id="isLikedByUser" resultType="java.lang.Boolean">
+        SELECT COUNT(*) > 0 FROM community_likes
+        WHERE user_id = #{userId} AND target_type = 'post' AND target_id = #{postId} AND status = true
+    </select>
+
+    <!-- Check if user liked comment -->
+    <select id="isCommentLikedByUser" resultType="java.lang.Boolean">
+        SELECT COUNT(*) > 0 FROM community_likes
+        WHERE user_id = #{userId} AND target_type = 'comment' AND target_id = #{commentId} AND status = true
+    </select>
+
+    <!-- Toggle like status -->
+    <update id="toggleLike">
+        UPDATE community_likes
+        SET status = NOT status,
+            updated_at = NOW()
+        WHERE user_id = #{userId}
+          AND target_type = #{targetType}
+          AND target_id = #{targetId}
+    </update>
+
+    <!-- Delete like -->
+    <delete id="deleteById" parameterType="java.lang.Long">
+        DELETE FROM community_likes WHERE id = #{id}
+    </delete>
+
+</mapper>

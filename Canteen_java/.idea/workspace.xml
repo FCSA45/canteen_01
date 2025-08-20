@@ -1,0 +1,330 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AutoImportSettings">
+    <option name="autoReloadType" value="SELECTIVE" />
+  </component>
+  <component name="ChangeListManager">
+    <list default="true" id="30a8f721-9f50-49b3-a14c-07e8fccf8e2d" name="更改" comment="">
+      <change beforePath="$PROJECT_DIR$/../.gitignore" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../allfiles.txt" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../database/backup_menu_system.sql" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../database/check_menu_data.sql" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../database/comprehensive-menu-fix.sql" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../database/create_backup_menu_test_data.sql" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../database/current_menu_config_table.sql" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../database/debug_menu_data.sql" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../database/deep_debug.sql" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../database/demo_backup_menu_data.sql" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../database/deploy_backup_menu_system.bat" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../database/deploy_backup_menu_system.sh" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../database/install_backup_menu_system.sql" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../database/menu_config_tables.sql" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../database/system_test_verification.sql" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../database/verify_connection.sql" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../database/查看当前菜单数据.sql" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../git" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../switch_menu_fix.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../test/api_test.html" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../verify_pack.txt" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/Admin端积分兑换管理模块开发完成报告.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/MenusServiceImpl修复指南.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/SimpleDateFormat线程安全问题修复报告.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/admin端部署配置任务完成报告.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/三端数据库需求对比验证报告.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/三项目数据库统一方案.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/个人主页功能完善总结.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/任务进度.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/任务进度_校园食堂系统重构.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/删除优先级功能总结.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/前端API连接问题解决方案.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/前端评价组件API集成与测试数据完成报告.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/前端错误修复完成报告.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/取餐码系统实施进度.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/员工筛选功能修复文档.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/员工管理模块修复报告.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/员工管理模块功能增强报告.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/员工管理问题修复报告.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/备用菜单功能修复报告.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/备用菜单功能实现完成报告.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/多餐厅通知系统升级指南.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/学生模块WebSocket依赖问题修复总结.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/学生模块WebSocket连接问题修复总结.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/学生模块后端开发任务.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/学生模块订单超时处理和确认收货功能实现总结.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/学生模块验证码和JWT过期问题修复总结.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/学生模块验证码登录问题修复说明.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/学生端评价功能-Minio集成完成报告.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/数据库整合实施方案.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/校园食堂订单提交功能实现总结.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/物联网.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/积分与反馈模块实现任务.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/系统概览便签功能实现任务.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/菜单切换修复最终总结.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/菜单切换功能修复完成报告.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/菜单切换功能故障排查指南.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/菜单切换唯一键冲突修复报告.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/菜单切换问题修复总结.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/菜单管理功能完整实现说明.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/菜品菜单功能完善任务.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/订单完成状态错误修复.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/评价管理模块开发完成报告.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../文档/邮件通知与文件导出功能实现完成报告.md" beforeDir="false" />
+    </list>
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="FileTemplateManagerImpl">
+    <option name="RECENT_TEMPLATES">
+      <list>
+        <option value="spring-beans.schema" />
+        <option value="Interface" />
+        <option value="Class" />
+      </list>
+    </option>
+  </component>
+  <component name="Git.Settings">
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$/.." />
+  </component>
+  <component name="ProjectColorInfo">{
+  &quot;associatedIndex&quot;: 7
+}</component>
+  <component name="ProjectId" id="2xwpMdJxBUTNDRbBImu60Vgd7H1" />
+  <component name="ProjectLevelVcsManager">
+    <ConfirmationsSetting value="1" id="Add" />
+  </component>
+  <component name="ProjectViewState">
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;ASKED_SHARE_PROJECT_CONFIGURATION_FILES&quot;: &quot;true&quot;,
+    &quot;Maven.Canteen_java [clean].executor&quot;: &quot;Run&quot;,
+    &quot;Maven.Canteen_java [install].executor&quot;: &quot;Run&quot;,
+    &quot;Maven.Canteen_java [package].executor&quot;: &quot;Run&quot;,
+    &quot;Maven.Canteen_java [verify].executor&quot;: &quot;Run&quot;,
+    &quot;Maven.admin [clean].executor&quot;: &quot;Run&quot;,
+    &quot;Maven.admin [install].executor&quot;: &quot;Run&quot;,
+    &quot;Maven.admin [package].executor&quot;: &quot;Run&quot;,
+    &quot;Maven.common [clean].executor&quot;: &quot;Run&quot;,
+    &quot;Maven.mobile [clean].executor&quot;: &quot;Run&quot;,
+    &quot;Maven.mobile [install].executor&quot;: &quot;Run&quot;,
+    &quot;Maven.mobile [test].executor&quot;: &quot;Run&quot;,
+    &quot;Maven.mobile [validate].executor&quot;: &quot;Run&quot;,
+    &quot;Maven.students [clean].executor&quot;: &quot;Run&quot;,
+    &quot;Maven.students [install].executor&quot;: &quot;Run&quot;,
+    &quot;Notification.DisplayName-DoNotAsk-Database detector&quot;: &quot;数据库检测器&quot;,
+    &quot;Notification.DoNotAsk-Database detector&quot;: &quot;true&quot;,
+    &quot;RequestMappingsPanelOrder0&quot;: &quot;0&quot;,
+    &quot;RequestMappingsPanelOrder1&quot;: &quot;1&quot;,
+    &quot;RequestMappingsPanelWidth0&quot;: &quot;75&quot;,
+    &quot;RequestMappingsPanelWidth1&quot;: &quot;75&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;Spring Boot.Demo01Application.executor&quot;: &quot;Run&quot;,
+    &quot;Spring Boot.MobileApplication.executor&quot;: &quot;Run&quot;,
+    &quot;Spring Boot.student_demo02.executor&quot;: &quot;Run&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;main&quot;,
+    &quot;ignore.virus.scanning.warn.message&quot;: &quot;true&quot;,
+    &quot;kotlin-language-version-configured&quot;: &quot;true&quot;,
+    &quot;last_opened_file_path&quot;: &quot;D:/campus-canteen-new/Canteen_java&quot;,
+    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
+    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
+    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;project.structure.last.edited&quot;: &quot;模块&quot;,
+    &quot;project.structure.proportion&quot;: &quot;0.15&quot;,
+    &quot;project.structure.side.proportion&quot;: &quot;0.2&quot;,
+    &quot;run.code.analysis.last.selected.profile&quot;: &quot;pProject Default&quot;,
+    &quot;run.configurations.included.in.services&quot;: &quot;true&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;preferences.language.and.region&quot;,
+    &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;,
+    &quot;应用程序.Demo01Application.executor&quot;: &quot;Run&quot;,
+    &quot;应用程序.student_demo02.executor&quot;: &quot;Run&quot;
+  },
+  &quot;keyToStringList&quot;: {
+    &quot;DatabaseDriversLRU&quot;: [
+      &quot;mysql_aurora&quot;
+    ],
+    &quot;com.intellij.ide.scratch.LRUPopupBuilder$1/SQL 方言&quot;: [
+      &quot;MySQL&quot;
+    ]
+  }
+}</component>
+  <component name="ReactorSettings">
+    <option name="notificationShown" value="true" />
+  </component>
+  <component name="RecentsManager">
+    <key name="CopyFile.RECENT_KEYS">
+      <recent name="D:\campus-canteen-new\Canteen_java\admin\src\main\java\com\example\demo01\controller" />
+      <recent name="C:\Users\澄心\Desktop\campus-canteen\Canteen_java\students\src\main\java\com\example\demo02\pojo" />
+      <recent name="C:\Users\澄心\Desktop\campus-canteen\Canteen_java\common\src\main\java\com\exception" />
+      <recent name="C:\Users\澄心\Desktop\campus-canteen\Canteen_java\common\src\main\java\com\sms" />
+      <recent name="C:\Users\澄心\Desktop\campus-canteen\Canteen_java\admin\src\main\java\org\example" />
+    </key>
+    <key name="MoveFile.RECENT_KEYS">
+      <recent name="C:\Users\35112\Downloads\campus-canteen\Canteen_java\students\src\main\resources\mappers" />
+    </key>
+    <key name="MoveClassesOrPackagesDialog.RECENTS_KEY">
+      <recent name="com.example.demo02.service" />
+    </key>
+    <key name="CopyClassDialog.RECENTS_KEY">
+      <recent name="com.example.demo01.service" />
+      <recent name="com.example.demo01.service.impl" />
+      <recent name="com.example.demo01.mapper" />
+      <recent name="com.example.demo01.entity" />
+      <recent name="com.example.demo02.RedisConstant" />
+    </key>
+  </component>
+  <component name="RunDashboard">
+    <option name="configurationTypes">
+      <set>
+        <option value="KtorApplicationConfigurationType" />
+        <option value="MavenRunConfiguration" />
+        <option value="MicronautRunConfigurationType" />
+        <option value="QuarkusRunConfigurationType" />
+        <option value="SpringBootApplicationConfigurationType" />
+      </set>
+    </option>
+  </component>
+  <component name="RunManager" selected="Spring Boot.Demo01Application">
+    <configuration name="Demo01Application" type="Application" factoryName="Application" temporary="true" nameIsGenerated="true">
+      <option name="MAIN_CLASS_NAME" value="com.example.demo01.Demo01Application" />
+      <module name="admin" />
+      <extension name="coverage">
+        <pattern>
+          <option name="PATTERN" value="com.example.demo01.*" />
+          <option name="ENABLED" value="true" />
+        </pattern>
+      </extension>
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="Demo01Application" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" temporary="true" nameIsGenerated="true">
+      <module name="admin" />
+      <option name="SPRING_BOOT_MAIN_CLASS" value="com.example.demo01.Demo01Application" />
+      <extension name="coverage">
+        <pattern>
+          <option name="PATTERN" value="com.example.demo01.*" />
+          <option name="ENABLED" value="true" />
+        </pattern>
+      </extension>
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="MobileApplication" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" temporary="true" nameIsGenerated="true">
+      <module name="mobile" />
+      <option name="SPRING_BOOT_MAIN_CLASS" value="com.example.demo03.MobileApplication" />
+      <extension name="coverage">
+        <pattern>
+          <option name="PATTERN" value="com.example.demo03.*" />
+          <option name="ENABLED" value="true" />
+        </pattern>
+      </extension>
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="student_demo02" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" nameIsGenerated="true">
+      <module name="students" />
+      <option name="SPRING_BOOT_MAIN_CLASS" value="com.example.demo02.student_demo02" />
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+    <list>
+      <item itemvalue="Spring Boot.student_demo02" />
+      <item itemvalue="Spring Boot.Demo01Application" />
+      <item itemvalue="Spring Boot.MobileApplication" />
+      <item itemvalue="应用程序.Demo01Application" />
+    </list>
+    <recent_temporary>
+      <list>
+        <item itemvalue="Spring Boot.Demo01Application" />
+        <item itemvalue="Spring Boot.MobileApplication" />
+      </list>
+    </recent_temporary>
+  </component>
+  <component name="SharedIndexes">
+    <attachedChunks>
+      <set>
+        <option value="bundled-jdk-9f38398b9061-39b83d9b5494-intellij.indexing.shared.core-IU-241.15989.150" />
+        <option value="bundled-js-predefined-1d06a55b98c1-91d5c284f522-JavaScript-IU-241.15989.150" />
+      </set>
+    </attachedChunks>
+  </component>
+  <component name="SpellCheckerSettings" RuntimeDictionaries="0" Folders="0" CustomDictionaries="0" DefaultDictionary="应用程序级" UseSingleDictionary="true" transferred="true" />
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="默认任务">
+      <changelist id="30a8f721-9f50-49b3-a14c-07e8fccf8e2d" name="更改" comment="" />
+      <created>1748858945043</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1748858945043</updated>
+      <workItem from="1748858946169" duration="8486000" />
+      <workItem from="1748872590998" duration="11948000" />
+      <workItem from="1748928393372" duration="3000000" />
+      <workItem from="1748936580064" duration="8478000" />
+      <workItem from="1749185253680" duration="11200000" />
+      <workItem from="1749219855177" duration="93943000" />
+      <workItem from="1749545341774" duration="24047000" />
+      <workItem from="1749635675640" duration="58517000" />
+      <workItem from="1749867808365" duration="10847000" />
+      <workItem from="1749966440774" duration="152041000" />
+      <workItem from="1750779128367" duration="333000" />
+      <workItem from="1750779476636" duration="4677000" />
+      <workItem from="1750815673072" duration="3356000" />
+      <workItem from="1750846678510" duration="1500000" />
+      <workItem from="1750862614159" duration="13629000" />
+      <workItem from="1750927545046" duration="7159000" />
+      <workItem from="1751605089160" duration="4801000" />
+      <workItem from="1752211592065" duration="31462000" />
+      <workItem from="1752376373991" duration="11392000" />
+      <workItem from="1752590408308" duration="144000" />
+      <workItem from="1753321943032" duration="20720000" />
+      <workItem from="1753361377923" duration="3708000" />
+      <workItem from="1754403117594" duration="1337000" />
+      <workItem from="1754883350610" duration="437000" />
+      <workItem from="1755268872860" duration="4760000" />
+      <workItem from="1755321395837" duration="932000" />
+      <workItem from="1755324639856" duration="64000" />
+      <workItem from="1755337351078" duration="1355000" />
+      <workItem from="1755354382952" duration="661000" />
+      <workItem from="1755403345333" duration="2184000" />
+      <workItem from="1755406025399" duration="54000" />
+      <workItem from="1755497055016" duration="9929000" />
+      <workItem from="1755511224925" duration="4664000" />
+      <workItem from="1755523899618" duration="1191000" />
+      <workItem from="1755525232529" duration="6468000" />
+      <workItem from="1755575311896" duration="6158000" />
+      <workItem from="1755604832913" duration="1291000" />
+      <workItem from="1755688464519" duration="895000" />
+    </task>
+    <servers />
+  </component>
+  <component name="TypeScriptGeneratedFilesManager">
+    <option name="version" value="3" />
+  </component>
+  <component name="UnknownFeatures">
+    <option featureType="dependencySupport" implementationName="java:org.springframework:spring-core" />
+    <option featureType="dependencySupport" implementationName="java:org.springframework:spring-websocket" />
+    <option featureType="dependencySupport" implementationName="java:jakarta.persistence:jakarta.persistence-api" />
+    <option featureType="dependencySupport" implementationName="java:jakarta.validation:jakarta.validation-api" />
+    <option featureType="dependencySupport" implementationName="java:io.projectreactor:reactor-core" />
+    <option featureType="dependencySupport" implementationName="java:org.springframework.data:spring-data-commons" />
+    <option featureType="dependencySupport" implementationName="java:org.hibernate.validator:hibernate-validator" />
+    <option featureType="dependencySupport" implementationName="java:org.springframework:spring-messaging" />
+    <option featureType="dependencySupport" implementationName="java:org.springframework.boot:spring-boot" />
+    <option featureType="dependencySupport" implementationName="java:org.springframework:spring-webmvc" />
+    <option featureType="dependencySupport" implementationName="java:org.projectlombok:lombok" />
+  </component>
+  <component name="XSLT-Support.FileAssociations.UIState">
+    <expand />
+    <select />
+  </component>
+</project>

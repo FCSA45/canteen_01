@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo03.mapper.WindowWithdrawRecordMapper">
+
+    <!-- 通用查询映射结果 -->
+    <resultMap id="BaseResultMap" type="com.example.demo03.entity.WindowWithdrawRecord">
+        <id column="id" property="id"/>
+        <result column="window_id" property="windowId"/>
+        <result column="amount" property="amount"/>
+        <result column="status" property="status"/>
+        <result column="bank_card_id" property="bankCardId"/>
+        <result column="bank_info" property="bankInfo"/>
+        <result column="create_time" property="createTime"/>
+        <result column="finish_time" property="finishTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="fail_reason" property="failReason"/>
+        <result column="remark" property="remark"/>
+    </resultMap>
+
+    <!-- 分页查询窗口提现记录 -->
+    <select id="selectWindowWithdrawRecords" resultMap="BaseResultMap">
+        SELECT w.*, b.label as bank_info
+        FROM window_withdraw_records w
+        LEFT JOIN window_bank_cards b ON w.bank_card_id = b.id
+        WHERE w.window_id = #{windowId}
+        <if test="status != null and status != ''">
+            AND w.status = #{status}
+        </if>
+        <if test="startDate != null">
+            AND w.create_time &gt;= #{startDate}
+        </if>
+        <if test="endDate != null">
+            AND w.create_time &lt;= #{endDate}
+        </if>
+        ORDER BY w.create_time DESC
+    </select>
+
+    <!-- 获取窗口最近的提现记录 -->
+    <select id="selectRecentWithdrawRecords" resultMap="BaseResultMap">
+        SELECT w.*, b.label as bank_info
+        FROM window_withdraw_records w
+        LEFT JOIN window_bank_cards b ON w.bank_card_id = b.id
+        WHERE w.window_id = #{windowId}
+        ORDER BY w.create_time DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 获取窗口当天提现次数 -->
+    <select id="countTodayWithdraws" resultType="Integer">
+        SELECT COUNT(*)
+        FROM window_withdraw_records
+        WHERE window_id = #{windowId}
+          AND DATE(create_time) = CURDATE()
+          AND status != 'failed'
+    </select>
+
+    <!-- 获取窗口当天提现总金额 -->
+    <select id="sumTodayWithdrawAmount" resultType="BigDecimal">
+        SELECT COALESCE(SUM(amount), 0)
+        FROM window_withdraw_records
+        WHERE window_id = #{windowId}
+          AND DATE(create_time) = CURDATE()
+          AND status = 'success'
+    </select>
+
+    <!-- 获取窗口剩余提现次数 -->
+    <select id="getRemainingWithdrawCount" resultType="Integer">
+        SELECT #{maxWithdrawsPerDay} - COUNT(*)
+        FROM window_withdraw_records
+        WHERE window_id = #{windowId}
+          AND DATE(create_time) = CURDATE()
+          AND status != 'failed'
+    </select>
+
+</mapper> 

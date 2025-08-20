@@ -1,0 +1,324 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.example.demo02.mapper.RestaurantMapper">
+
+    <!-- Restaurant结果映射 -->
+    <resultMap id="BaseResultMap" type="com.example.demo02.entity.Restaurant">
+        <id column="id" property="id"/>
+        <result column="name" property="name"/>
+        <result column="location" property="location"/>
+        <result column="floors" property="floors"/>
+        <result column="description" property="description"/>
+        <result column="images" property="images"/>
+        <result column="imageUrl" property="imageUrl"/>
+        <result column="businessHours" property="businessHours"/>
+        <result column="openTime" property="openTime"/>
+        <result column="closeTime" property="closeTime"/>
+        <result column="capacity" property="capacity"/>
+        <result column="phone" property="phone"/>
+        <result column="managerId" property="managerId"/>
+        <result column="managerName" property="managerName"/>
+        <result column="status" property="status"/>
+        <result column="sort" property="sort"/>
+        <result column="deletedAt" property="deletedAt"/>
+        <result column="createdAt" property="createdAt"/>
+        <result column="updatedAt" property="updatedAt"/>
+    </resultMap>
+
+    <!-- 基础列（与数据库字段名匹配） -->
+    <sql id="Base_Column_List">
+        id, name, location, floors, description, images, image_url as imageUrl, 
+        business_hours as businessHours, open_time as openTime, close_time as closeTime, capacity, phone, 
+        manager_id as managerId, manager_name as managerName, status, sort, deleted_at as deletedAt, created_at as createdAt, updated_at as updatedAt
+    </sql>
+
+    <!-- 插入餐厅 -->
+    <insert id="insert" parameterType="com.example.demo02.entity.Restaurant" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO restaurants (
+            name, location, floors, description, images, imageUrl,
+            businessHours, openTime, closeTime, capacity, phone,
+            managerId, managerName, status, sort, createdAt, updatedAt
+        ) VALUES (
+            #{name}, #{location}, #{floors}, #{description}, #{images}, #{imageUrl},
+            #{businessHours}, #{openTime}, #{closeTime}, #{capacity}, #{phone},
+            #{managerId}, #{managerName}, #{status}, #{sort}, NOW(), NOW()
+        )
+    </insert>
+
+    <!-- 根据ID删除餐厅（软删除） -->
+    <update id="deleteById" parameterType="long">
+        UPDATE restaurants 
+        SET deleted_at = NOW(), updated_at = NOW()
+        WHERE id = #{id} AND deleted_at IS NULL
+    </update>
+
+    <!-- 更新餐厅信息 -->
+    <update id="updateById" parameterType="com.example.demo02.entity.Restaurant">
+        UPDATE restaurants
+        <set>
+            <if test="name != null">name = #{name},</if>
+            <if test="location != null">location = #{location},</if>
+            <if test="floors != null">floors = #{floors},</if>
+            <if test="description != null">description = #{description},</if>
+            <if test="images != null">images = #{images},</if>
+            <if test="imageUrl != null">imageUrl = #{imageUrl},</if>
+            <if test="businessHours != null">businessHours = #{businessHours},</if>
+            <if test="openTime != null">openTime = #{openTime},</if>
+            <if test="closeTime != null">closeTime = #{closeTime},</if>
+            <if test="capacity != null">capacity = #{capacity},</if>
+            <if test="phone != null">phone = #{phone},</if>
+            <if test="managerId != null">managerId = #{managerId},</if>
+            <if test="managerName != null">managerName = #{managerName},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="sort != null">sort = #{sort},</if>
+            updated_at = NOW()
+        </set>
+        WHERE id = #{id} AND deleted_at IS NULL
+    </update>
+
+    <!-- 根据ID查询餐厅 -->
+    <select id="selectById" parameterType="long" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM restaurants
+        WHERE id = #{id} AND deleted_at IS NULL
+    </select>
+
+    <!-- 查询所有餐厅 -->
+    <select id="selectAll" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM restaurants
+        WHERE deleted_at IS NULL
+        ORDER BY sort ASC, created_at DESC
+    </select>
+
+    <!-- 分页查询餐厅 -->
+    <select id="selectPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM restaurants
+        WHERE deleted_at IS NULL
+        <if test="keyword != null and keyword != ''">
+            AND (name LIKE CONCAT('%', #{keyword}, '%') 
+                 OR location LIKE CONCAT('%', #{keyword}, '%')
+                 OR description LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+        ORDER BY sort ASC, created_at DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <!-- 统计餐厅数量 -->
+    <select id="countPage" resultType="long">
+        SELECT COUNT(*)
+        FROM restaurants
+        WHERE deleted_at IS NULL
+        <if test="keyword != null and keyword != ''">
+            AND (name LIKE CONCAT('%', #{keyword}, '%') 
+                 OR location LIKE CONCAT('%', #{keyword}, '%')
+                 OR description LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+    </select>
+
+    <!-- 根据状态查询餐厅 -->
+    <select id="selectByStatus" parameterType="string" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM restaurants
+        WHERE status = #{status} AND deleted_at IS NULL
+        ORDER BY sort ASC, created_at DESC
+    </select>
+
+    <!-- 搜索餐厅 -->
+    <select id="searchByKeyword" parameterType="string" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM restaurants
+        WHERE deleted_at IS NULL
+        AND (name LIKE CONCAT('%', #{keyword}, '%') 
+             OR location LIKE CONCAT('%', #{keyword}, '%')
+             OR description LIKE CONCAT('%', #{keyword}, '%'))
+        ORDER BY 
+            CASE 
+                WHEN name LIKE CONCAT(#{keyword}, '%') THEN 1
+                WHEN name LIKE CONCAT('%', #{keyword}, '%') THEN 2
+                ELSE 3
+            END,
+            sort ASC, created_at DESC
+    </select>
+
+    <!-- 获取热门餐厅 -->
+    <select id="selectPopular" resultMap="BaseResultMap">
+        SELECT r.id, r.name, r.location, r.floors, r.description, r.images, r.image_url as imageUrl, 
+               r.business_hours as businessHours, r.open_time as openTime, r.close_time as closeTime, r.capacity, r.phone, 
+               r.manager_id as managerId, r.manager_name as managerName, r.status, r.sort, r.deleted_at as deletedAt, r.created_at as createdAt, r.updated_at as updatedAt
+        FROM restaurants r
+        LEFT JOIN (
+            SELECT restaurant_id, COUNT(*) as order_count
+            FROM orders 
+            WHERE status = 'completed' 
+            AND created_at &gt;= DATE_SUB(NOW(), INTERVAL 30 DAY)
+            GROUP BY restaurant_id
+        ) o ON r.id = o.restaurant_id
+        WHERE r.deleted_at IS NULL AND r.status = 'open'
+        ORDER BY COALESCE(o.order_count, 0) DESC, r.sort ASC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 获取附近餐厅 -->
+    <select id="selectNearby" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM restaurants
+        WHERE deleted_at IS NULL AND status = 'open'
+        ORDER BY sort ASC, created_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 获取餐厅评分统计 -->
+    <select id="selectRatingStats" parameterType="long" resultType="map">
+        SELECT 
+            AVG(rating) as averageRating,
+            COUNT(*) as totalReviews,
+            SUM(CASE WHEN rating = 5 THEN 1 ELSE 0 END) as fiveStarCount,
+            SUM(CASE WHEN rating = 4 THEN 1 ELSE 0 END) as fourStarCount,
+            SUM(CASE WHEN rating = 3 THEN 1 ELSE 0 END) as threeStarCount,
+            SUM(CASE WHEN rating = 2 THEN 1 ELSE 0 END) as twoStarCount,
+            SUM(CASE WHEN rating = 1 THEN 1 ELSE 0 END) as oneStarCount
+        FROM reviews r
+        INNER JOIN dishes d ON r.dish_id = d.id
+        INNER JOIN windows w ON d.window_id = w.id
+        WHERE w.restaurant_id = #{restaurantId}
+        AND r.deleted_at IS NULL
+    </select>
+
+    <!-- 检查用户是否收藏了餐厅 -->
+    <select id="checkUserFavorite" resultType="boolean">
+        SELECT COUNT(*) &gt; 0
+        FROM user_favorites
+        WHERE user_id = #{userId} 
+        AND restaurant_id = #{restaurantId}
+        AND deleted_at IS NULL
+    </select>
+
+    <!-- 添加用户收藏 -->
+    <insert id="addUserFavorite">
+        INSERT INTO user_favorites (user_id, restaurant_id, created_at, updated_at)
+        VALUES (#{userId}, #{restaurantId}, NOW(), NOW())
+        ON DUPLICATE KEY UPDATE 
+            deleted_at = NULL, 
+            updated_at = NOW()
+    </insert>
+
+    <!-- 取消用户收藏 -->
+    <update id="removeUserFavorite">
+        UPDATE user_favorites 
+        SET deleted_at = NOW(), updated_at = NOW()
+        WHERE user_id = #{userId} 
+        AND restaurant_id = #{restaurantId}
+    </update>
+
+    <!-- 获取用户收藏的餐厅 -->
+    <select id="selectUserFavorites" resultMap="BaseResultMap">
+        SELECT r.<include refid="Base_Column_List"/>
+        FROM restaurants r
+        INNER JOIN user_favorites uf ON r.id = uf.restaurant_id
+        WHERE uf.user_id = #{userId}
+        AND uf.deleted_at IS NULL
+        AND r.deleted_at IS NULL
+        ORDER BY uf.created_at DESC
+    </select>
+
+    <!-- 获取餐厅统计信息 -->
+    <select id="selectRestaurantStats" parameterType="long" resultType="map">
+        SELECT 
+            (SELECT COUNT(*) FROM windows WHERE restaurant_id = #{restaurantId} AND deleted_at IS NULL) as totalWindows,
+            (SELECT COUNT(*) FROM windows WHERE restaurant_id = #{restaurantId} AND status = 1 AND deleted_at IS NULL) as activeWindows,
+            (SELECT COUNT(DISTINCT d.id) FROM dishes d 
+             INNER JOIN windows w ON d.window_id = w.id 
+             WHERE w.restaurant_id = #{restaurantId} AND d.deleted_at IS NULL) as totalDishes,
+            (SELECT COUNT(*) FROM orders o 
+             INNER JOIN windows w ON o.window_id = w.id 
+             WHERE w.restaurant_id = #{restaurantId} 
+             AND o.created_at &gt;= CURDATE()) as todayOrders,
+            (SELECT COALESCE(SUM(o.total_amount), 0) FROM orders o 
+             INNER JOIN windows w ON o.window_id = w.id 
+             WHERE w.restaurant_id = #{restaurantId} 
+             AND o.status = 'COMPLETED'
+             AND o.created_at &gt;= CURDATE()) as todayRevenue
+    </select>
+
+    <!-- 获取餐厅客流量数据 -->
+    <select id="selectTrafficData" parameterType="long" resultType="map">
+        SELECT 
+            DATE_FORMAT(created_at, '%H') as hour,
+            COUNT(*) as orderCount
+        FROM orders o
+        INNER JOIN windows w ON o.window_id = w.id
+        WHERE w.restaurant_id = #{restaurantId}
+        AND o.created_at &gt;= CURDATE()
+        GROUP BY DATE_FORMAT(created_at, '%H')
+        ORDER BY hour
+    </select>
+
+    <!-- 更新餐厅排序 -->
+    <update id="updateSort">
+        UPDATE restaurants 
+        SET sort = #{sort}, updated_at = NOW()
+        WHERE id = #{id} AND deleted_at IS NULL
+    </update>
+
+    <!-- 获取餐厅楼层信息 -->
+    <select id="selectRestaurantFloors" parameterType="long" resultType="map">
+        SELECT 
+            id as floorId,
+            name as floorName,
+            level as floorNumber,
+            description,
+            capacity,
+            status
+        FROM restaurant_floors
+        WHERE restaurant_id = #{restaurantId}
+        ORDER BY level ASC
+    </select>
+
+    <!-- 检查收藏表是否存在，如果不存在则返回false -->
+    <select id="checkUserFavorite" resultType="boolean">
+        SELECT COUNT(*) &gt; 0
+        FROM user_favorites
+        WHERE user_id = #{userId} 
+        AND restaurant_id = #{restaurantId}
+        AND deleted_at IS NULL
+    </select>
+
+    <!-- 添加用户收藏 -->
+    <insert id="addUserFavorite">
+        INSERT INTO user_favorites (user_id, restaurant_id, created_at, updated_at)
+        VALUES (#{userId}, #{restaurantId}, NOW(), NOW())
+        ON DUPLICATE KEY UPDATE 
+            deleted_at = NULL, 
+            updated_at = NOW()
+    </insert>
+
+    <!-- 取消用户收藏 -->
+    <update id="removeUserFavorite">
+        UPDATE user_favorites 
+        SET deleted_at = NOW(), updated_at = NOW()
+        WHERE user_id = #{userId} 
+        AND restaurant_id = #{restaurantId}
+    </update>
+
+    <!-- 获取用户收藏的餐厅 -->
+    <select id="selectUserFavorites" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM restaurants r
+        INNER JOIN user_favorites uf ON r.id = uf.restaurant_id
+        WHERE uf.user_id = #{userId}
+        AND uf.deleted_at IS NULL
+        AND r.deleted_at IS NULL
+        ORDER BY uf.created_at DESC
+    </select>
+
+</mapper> 

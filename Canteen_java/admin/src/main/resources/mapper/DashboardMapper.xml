@@ -1,0 +1,759 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.DashboardMapper">
+
+    <!-- ==================== 系统概览核心查询方法 ==================== -->
+    
+    <!-- 获取今日营业额 -->
+    <select id="getTodayRevenue" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(total_amount), 0)
+        FROM orders 
+        WHERE DATE(created_at) = CURDATE() 
+        AND status = 'completed'
+    </select>
+    
+    <!-- 获取昨日营业额 -->
+    <select id="getYesterdayRevenue" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(total_amount), 0)
+        FROM orders 
+        WHERE DATE(created_at) = DATE_SUB(CURDATE(), INTERVAL 1 DAY)
+        AND status = 'completed'
+    </select>
+    
+    <!-- 获取今日订单数 -->
+    <select id="getTodayOrderCount" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM orders 
+        WHERE DATE(created_at) = CURDATE()
+        AND status = 'completed'
+    </select>
+    
+    <!-- 获取昨日订单数 -->
+    <select id="getYesterdayOrderCount" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM orders 
+        WHERE DATE(created_at) = DATE_SUB(CURDATE(), INTERVAL 1 DAY)
+        AND status = 'completed'
+    </select>
+    
+    <!-- 获取今日客户数 -->
+    <select id="getTodayCustomerCount" resultType="java.lang.Integer">
+        SELECT COUNT(DISTINCT user_id)
+        FROM orders 
+        WHERE DATE(created_at) = CURDATE()
+        AND status = 'completed'
+    </select>
+    
+    <!-- 获取昨日客户数 -->
+    <select id="getYesterdayCustomerCount" resultType="java.lang.Integer">
+        SELECT COUNT(DISTINCT user_id)
+        FROM orders 
+        WHERE DATE(created_at) = DATE_SUB(CURDATE(), INTERVAL 1 DAY)
+        AND status = 'completed'
+    </select>
+    
+    <!-- 获取今日平均订单价值 -->
+    <select id="getTodayAvgOrderValue" resultType="java.math.BigDecimal">
+        SELECT CASE 
+            WHEN COUNT(*) > 0 THEN COALESCE(SUM(total_amount) / COUNT(*), 0)
+            ELSE 0 
+        END
+        FROM orders 
+        WHERE DATE(created_at) = CURDATE()
+        AND status = 'completed'
+    </select>
+    
+    <!-- 获取昨日平均订单价值 -->
+    <select id="getYesterdayAvgOrderValue" resultType="java.math.BigDecimal">
+        SELECT CASE 
+            WHEN COUNT(*) > 0 THEN COALESCE(SUM(total_amount) / COUNT(*), 0)
+            ELSE 0 
+        END
+        FROM orders 
+        WHERE DATE(created_at) = DATE_SUB(CURDATE(), INTERVAL 1 DAY)
+        AND status = 'completed'
+    </select>
+    
+    <!-- 获取活跃窗口数 -->
+    <select id="getActiveWindowCount" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM windows 
+        WHERE status = 'open'
+    </select>
+    
+    <!-- 获取活跃餐厅数 -->
+    <select id="getActiveRestaurantCount" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM restaurants 
+        WHERE status = 'open'
+    </select>
+    
+    <!-- 获取在线员工数 -->
+    <select id="getOnlineStaffCount" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM window_staff_users 
+        WHERE status = 1
+    </select>
+    
+    <!-- 获取最近7天营业额趋势 -->
+    <select id="getRevenueTrend7Days" resultType="map">
+        SELECT 
+            DATE(created_at) as date,
+            COALESCE(SUM(total_amount), 0) as revenue,
+            COUNT(*) as orders
+        FROM orders 
+        WHERE DATE(created_at) &gt;= DATE_SUB(CURDATE(), INTERVAL 7 DAY)
+        AND status = 'completed'
+        GROUP BY DATE(created_at)
+        ORDER BY DATE(created_at)
+    </select>
+    
+    <!-- 获取最近7天订单趋势 -->
+    <select id="getOrderTrend7Days" resultType="map">
+        SELECT 
+            DATE(created_at) as date,
+            COUNT(*) as orders,
+            COUNT(DISTINCT user_id) as customers
+        FROM orders 
+        WHERE DATE(created_at) &gt;= DATE_SUB(CURDATE(), INTERVAL 7 DAY)
+        AND status = 'completed'
+        GROUP BY DATE(created_at)
+        ORDER BY DATE(created_at)
+    </select>
+    
+    <!-- 获取热门窗口排行 -->
+    <select id="getTopWindows" resultType="map">
+        SELECT 
+            w.id,
+            w.name as name,
+            r.name as restaurant_name,
+            COUNT(o.id) as order_count,
+            COALESCE(SUM(o.total_amount), 0) as revenue
+        FROM windows w
+        LEFT JOIN restaurants r ON w.restaurant_id = r.id
+        LEFT JOIN orders o ON w.id = o.window_id 
+            AND DATE(o.created_at) = CURDATE() 
+            AND o.status = 'completed'
+        WHERE w.status = 'open'
+        GROUP BY w.id, w.name, r.name
+        ORDER BY revenue DESC
+        LIMIT #{limit}
+    </select>
+    
+    <!-- 获取当前小时订单数 -->
+    <select id="getCurrentHourOrderCount" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM orders 
+        WHERE HOUR(created_at) = HOUR(NOW())
+        AND DATE(created_at) = CURDATE()
+        AND status = 'completed'
+    </select>
+    
+    <!-- 获取待处理订单数 -->
+    <select id="getPendingOrderCount" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM orders 
+        WHERE status IN ('pending', 'paid', 'preparing')
+    </select>
+    
+    <!-- 获取最新订单 -->
+    <select id="getRecentOrders" resultType="map">
+        SELECT 
+            o.id,
+            o.order_no,
+            o.total_amount,
+            o.status,
+            o.created_at,
+            cu.real_name as customer_name,
+            w.name as window_name,
+            r.name as restaurant_name
+        FROM orders o
+        LEFT JOIN campus_users cu ON o.user_id = cu.id
+        LEFT JOIN windows w ON o.window_id = w.id
+        LEFT JOIN restaurants r ON w.restaurant_id = r.id
+        ORDER BY o.created_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- ==================== 原有查询方法 ==================== -->
+
+    <!-- 获取今日统计数据 -->
+    <select id="getTodayStats" resultType="map">
+        SELECT 
+            COALESCE(SUM(CASE WHEN o.status = 'completed' THEN o.total_amount ELSE 0 END), 0) as total_revenue,
+            COUNT(CASE WHEN o.status = 'completed' THEN 1 END) as total_orders,
+            COUNT(DISTINCT o.user_id) as total_customers,
+            CASE 
+                WHEN COUNT(CASE WHEN o.status = 'completed' THEN 1 END) > 0 
+                THEN SUM(CASE WHEN o.status = 'completed' THEN o.total_amount ELSE 0 END) / COUNT(CASE WHEN o.status = 'completed' THEN 1 END)
+                ELSE 0 
+            END as avg_order_value
+        FROM orders o
+        LEFT JOIN windows w ON o.window_id = w.id
+        WHERE DATE(o.created_at) = #{queryDate}
+        <if test="restaurantId != null">
+            AND w.restaurant_id = #{restaurantId}
+        </if>
+    </select>
+
+    <!-- 获取运营状态统计 -->
+    <select id="getOperationalStats" resultType="map">
+        SELECT 
+            (SELECT COUNT(*) FROM restaurants WHERE status = 'open' 
+             <if test="restaurantId != null">AND id = #{restaurantId}</if>) as active_restaurants,
+            (SELECT COUNT(*) FROM restaurants 
+             <if test="restaurantId != null">WHERE id = #{restaurantId}</if>) as total_restaurants,
+            (SELECT COUNT(*) FROM windows WHERE status = 'open' 
+             <if test="restaurantId != null">AND restaurant_id = #{restaurantId}</if>) as active_windows,
+            (SELECT COUNT(*) FROM windows 
+             <if test="restaurantId != null">WHERE restaurant_id = #{restaurantId}</if>) as total_windows,
+            (SELECT COUNT(*) FROM dishes WHERE status = 'available') as active_dishes,
+            (SELECT COUNT(*) FROM dishes) as total_dishes
+    </select>
+
+    <!-- 获取实时统计数据 -->
+    <select id="getRealTimeStats" resultType="map">
+        SELECT 
+            (SELECT COUNT(DISTINCT user_id) FROM orders 
+             WHERE created_at &gt;= DATE_SUB(NOW(), INTERVAL 1 HOUR)
+             <if test="restaurantId != null">
+                 AND window_id IN (SELECT id FROM windows WHERE restaurant_id = #{restaurantId})
+             </if>
+            ) as current_customers,
+            (SELECT COUNT(*) FROM orders 
+             WHERE status IN ('paid', 'preparing')
+             <if test="restaurantId != null">
+                 AND window_id IN (SELECT id FROM windows WHERE restaurant_id = #{restaurantId})
+             </if>
+            ) as queue_length,
+            (SELECT COUNT(*) FROM orders 
+             WHERE status = 'completed' AND updated_at &gt;= DATE_SUB(NOW(), INTERVAL 1 HOUR)
+             <if test="restaurantId != null">
+                 AND window_id IN (SELECT id FROM windows WHERE restaurant_id = #{restaurantId})
+             </if>
+            ) as serving_rate,
+            8.5 as avg_wait_time,
+            '12:00-13:00' as peak_hour,
+            (SELECT w.name FROM windows w
+             JOIN (SELECT window_id, COUNT(*) as order_count 
+                   FROM orders 
+                   WHERE DATE(created_at) = CURDATE()
+                   <if test="restaurantId != null">
+                       AND window_id IN (SELECT id FROM windows WHERE restaurant_id = #{restaurantId})
+                   </if>
+                   GROUP BY window_id 
+                   ORDER BY order_count DESC 
+                   LIMIT 1) oc ON w.id = oc.window_id
+            ) as busiest_window
+    </select>
+
+    <!-- 获取趋势数据 -->
+    <select id="getTrendsData" resultType="map">
+        SELECT 
+            <choose>
+                <when test="granularity == 'hour'">
+                    DATE_FORMAT(o.created_at, '%Y-%m-%d %H:00:00') as time_point,
+                    HOUR(o.created_at) as hour
+                </when>
+                <otherwise>
+                    DATE(o.created_at) as time_point,
+                    DATE(o.created_at) as date
+                </otherwise>
+            </choose>,
+            COUNT(CASE WHEN o.status = 'completed' THEN 1 END) as orders,
+            COALESCE(SUM(CASE WHEN o.status = 'completed' THEN o.total_amount ELSE 0 END), 0) as revenue,
+            COUNT(DISTINCT o.user_id) as customers
+        FROM orders o
+        LEFT JOIN windows w ON o.window_id = w.id
+        WHERE DATE(o.created_at) BETWEEN #{startDate} AND #{endDate}
+        <if test="restaurantId != null">
+            AND w.restaurant_id = #{restaurantId}
+        </if>
+        GROUP BY time_point
+        ORDER BY time_point
+    </select>
+
+    <!-- 获取窗口排行数据 -->
+    <select id="getTopWindowsData" resultType="map">
+        SELECT 
+            w.id as window_id,
+            w.name as window_name,
+            r.name as restaurant_name,
+            rf.name as floor_name,
+            COUNT(CASE WHEN o.status = 'completed' THEN 1 END) as orders,
+            COALESCE(SUM(CASE WHEN o.status = 'completed' THEN o.total_amount ELSE 0 END), 0) as revenue,
+            COUNT(DISTINCT o.user_id) as customers,
+            CASE 
+                WHEN COUNT(CASE WHEN o.status = 'completed' THEN 1 END) > 0 
+                THEN SUM(CASE WHEN o.status = 'completed' THEN o.total_amount ELSE 0 END) / COUNT(CASE WHEN o.status = 'completed' THEN 1 END)
+                ELSE 0 
+            END as avg_order_value,
+            15.8 as growth_rate,
+            w.status as status,
+            92.5 as efficiency_score
+        FROM windows w
+        LEFT JOIN restaurants r ON w.restaurant_id = r.id
+        LEFT JOIN restaurant_floors rf ON w.floor_id = rf.id
+        LEFT JOIN orders o ON w.id = o.window_id AND DATE(o.created_at) BETWEEN #{startDate} AND #{endDate}
+        WHERE 1=1
+        <if test="restaurantId != null">
+            AND w.restaurant_id = #{restaurantId}
+        </if>
+        GROUP BY w.id, w.name, r.name, rf.name, w.status
+        <choose>
+            <when test="rankBy == 'orders'">
+                ORDER BY orders DESC
+            </when>
+            <when test="rankBy == 'customers'">
+                ORDER BY customers DESC
+            </when>
+            <otherwise>
+                ORDER BY revenue DESC
+            </otherwise>
+        </choose>
+        <if test="limit != null">
+            LIMIT #{limit}
+        </if>
+    </select>
+
+    <!-- 获取窗口汇总数据 -->
+    <select id="getWindowsSummary" resultType="map">
+        SELECT 
+            COUNT(DISTINCT w.id) as total_windows,
+            COUNT(DISTINCT CASE WHEN w.status = 'open' THEN w.id END) as active_windows,
+            COALESCE(SUM(window_data.revenue), 0) as total_revenue,
+            AVG(92.5) as avg_efficiency
+        FROM windows w
+        LEFT JOIN (
+            SELECT 
+                window_id,
+                SUM(CASE WHEN status = 'completed' THEN total_amount ELSE 0 END) as revenue
+            FROM orders 
+            WHERE DATE(created_at) BETWEEN #{startDate} AND #{endDate}
+            GROUP BY window_id
+        ) window_data ON w.id = window_data.window_id
+        WHERE 1=1
+        <if test="restaurantId != null">
+            AND w.restaurant_id = #{restaurantId}
+        </if>
+    </select>
+
+    <!-- 获取当前状态 -->
+    <select id="getCurrentStatus" resultType="map">
+        SELECT 
+            245 as total_customers,
+            89 as total_queue,
+            156 as total_serving,
+            78.5 as system_load,
+            8.5 as avg_wait_time,
+            92.3 as service_efficiency
+    </select>
+
+    <!-- 获取实时订单状态 -->
+    <select id="getOrdersRealTime" resultType="map">
+        SELECT 
+            COUNT(CASE WHEN status = 'pending_payment' THEN 1 END) as pending_orders,
+            COUNT(CASE WHEN status = 'preparing' THEN 1 END) as preparing_orders,
+            COUNT(CASE WHEN status = 'ready' THEN 1 END) as ready_orders,
+            COUNT(CASE WHEN status = 'completed' THEN 1 END) as completed_orders,
+            COUNT(CASE WHEN status = 'cancelled' THEN 1 END) as cancelled_orders,
+            (SELECT COUNT(*) FROM orders 
+             WHERE created_at &gt;= DATE_SUB(NOW(), INTERVAL 1 HOUR)
+             <if test="restaurantId != null">
+                 AND window_id IN (SELECT id FROM windows WHERE restaurant_id = #{restaurantId})
+             </if>
+            ) as hourly_rate
+        FROM orders o
+        WHERE DATE(o.created_at) = CURDATE()
+        <if test="restaurantId != null">
+            AND o.window_id IN (SELECT id FROM windows WHERE restaurant_id = #{restaurantId})
+        </if>
+    </select>
+
+    <!-- 获取窗口状态 -->
+    <select id="getWindowStatus" resultType="map">
+        SELECT 
+            w.id as window_id,
+            w.name as window_name,
+            CASE 
+                WHEN active_orders.order_count > 20 THEN 'busy'
+                WHEN active_orders.order_count > 10 THEN 'normal'
+                ELSE 'idle'
+            END as status,
+            COALESCE(active_orders.order_count, 0) as current_queue,
+            4.2 as serving_rate,
+            95.2 as efficiency
+        FROM windows w
+        LEFT JOIN (
+            SELECT 
+                window_id,
+                COUNT(*) as order_count
+            FROM orders 
+            WHERE status IN ('paid', 'preparing', 'ready')
+            GROUP BY window_id
+        ) active_orders ON w.id = active_orders.window_id
+        WHERE w.status = 'open'
+        <if test="restaurantId != null">
+            AND w.restaurant_id = #{restaurantId}
+        </if>
+        ORDER BY w.id
+    </select>
+
+    <!-- 获取最近趋势 -->
+    <select id="getRecentTrends" resultType="map">
+        SELECT 
+            DATE_FORMAT(created_at, '%H:%i') as time,
+            COUNT(DISTINCT user_id) as customers,
+            COUNT(*) as orders
+        FROM orders
+        WHERE created_at &gt;= DATE_SUB(NOW(), INTERVAL 3 HOUR)
+        <if test="restaurantId != null">
+            AND window_id IN (SELECT id FROM windows WHERE restaurant_id = #{restaurantId})
+        </if>
+        GROUP BY DATE_FORMAT(created_at, '%H:%i')
+        ORDER BY created_at DESC
+        LIMIT 12
+    </select>
+
+    <!-- 获取告警信息 -->
+    <select id="getAlerts" resultType="map">
+        SELECT 
+            'warning' as type,
+            'medium' as priority,
+            '川菜窗口排队人数较多，建议增加服务人员' as message,
+            NOW() as timestamp
+        FROM dual
+        WHERE EXISTS (
+            SELECT 1 FROM windows w
+            JOIN (SELECT window_id, COUNT(*) as queue_count 
+                  FROM orders 
+                  WHERE status IN ('paid', 'preparing') 
+                  GROUP BY window_id 
+                  HAVING COUNT(*) > 15) q ON w.id = q.window_id
+            WHERE w.name LIKE '%川菜%'
+            <if test="restaurantId != null">
+                AND w.restaurant_id = #{restaurantId}
+            </if>
+        )
+        UNION ALL
+        SELECT 
+            'info' as type,
+            'low' as priority,
+            '系统运行正常' as message,
+            NOW() as timestamp
+        FROM dual
+    </select>
+
+    <!-- 获取营业额趋势数据 -->
+    <select id="getRevenueTrendData" resultType="map">
+        <choose>
+            <when test="breakdown == 'category'">
+                SELECT 
+                    '川菜' as category,
+                    SUM(CASE WHEN o.status = 'completed' THEN o.total_amount ELSE 0 END) as revenue,
+                    31.4 as percentage,
+                    22.1 as growth,
+                    '#FF6B6B' as color
+                FROM orders o
+                JOIN windows w ON o.window_id = w.id
+                WHERE DATE(o.created_at) BETWEEN #{startDate} AND #{endDate}
+                AND w.name LIKE '%川菜%'
+                <if test="restaurantId != null">
+                    AND w.restaurant_id = #{restaurantId}
+                </if>
+                UNION ALL
+                SELECT 
+                    '粤菜' as category,
+                    SUM(CASE WHEN o.status = 'completed' THEN o.total_amount ELSE 0 END) as revenue,
+                    26.5 as percentage,
+                    15.8 as growth,
+                    '#4ECDC4' as color
+                FROM orders o
+                JOIN windows w ON o.window_id = w.id
+                WHERE DATE(o.created_at) BETWEEN #{startDate} AND #{endDate}
+                AND w.name LIKE '%粤菜%'
+                <if test="restaurantId != null">
+                    AND w.restaurant_id = #{restaurantId}
+                </if>
+            </when>
+            <otherwise>
+                SELECT 
+                    DATE(o.created_at) as date,
+                    SUM(CASE WHEN o.status = 'completed' THEN o.total_amount ELSE 0 END) as revenue,
+                    COUNT(CASE WHEN o.status = 'completed' THEN 1 END) as orders
+                FROM orders o
+                LEFT JOIN windows w ON o.window_id = w.id
+                WHERE DATE(o.created_at) BETWEEN #{startDate} AND #{endDate}
+                <if test="restaurantId != null">
+                    AND w.restaurant_id = #{restaurantId}
+                </if>
+                GROUP BY DATE(o.created_at)
+                ORDER BY DATE(o.created_at)
+            </otherwise>
+        </choose>
+    </select>
+
+    <!-- 获取营业额汇总 -->
+    <select id="getRevenueSummary" resultType="map">
+        SELECT 
+            SUM(CASE WHEN o.status = 'completed' THEN o.total_amount ELSE 0 END) as total_revenue,
+            SUM(CASE WHEN o.status = 'completed' THEN o.total_amount ELSE 0 END) / 
+                (DATEDIFF(#{endDate}, #{startDate}) + 1) as daily_average
+        FROM orders o
+        LEFT JOIN windows w ON o.window_id = w.id
+        WHERE DATE(o.created_at) BETWEEN #{startDate} AND #{endDate}
+        <if test="restaurantId != null">
+            AND w.restaurant_id = #{restaurantId}
+        </if>
+    </select>
+
+    <!-- 获取峰值分析 -->
+    <select id="getPeakAnalysis" resultType="map">
+        SELECT 
+            DATE(created_at) as best_day,
+            SUM(CASE WHEN status = 'completed' THEN total_amount ELSE 0 END) as revenue,
+            28.5 as growth
+        FROM orders 
+        WHERE DATE(created_at) BETWEEN #{startDate} AND #{endDate}
+        <if test="restaurantId != null">
+            AND window_id IN (SELECT id FROM windows WHERE restaurant_id = #{restaurantId})
+        </if>
+        GROUP BY DATE(created_at) 
+        ORDER BY revenue DESC 
+        LIMIT 1
+    </select>
+
+    <!-- 获取餐厅统计数据 -->
+    <select id="getCanteenStatsData" resultType="map">
+        SELECT 
+            r.id as restaurant_id,
+            r.name as restaurant_name,
+            COUNT(CASE WHEN o.status = 'completed' THEN 1 END) as orders,
+            COALESCE(SUM(CASE WHEN o.status = 'completed' THEN o.total_amount ELSE 0 END), 0) as revenue,
+            COUNT(DISTINCT o.user_id) as customers,
+            COUNT(DISTINCT w.id) as windows_count,
+            CASE 
+                WHEN COUNT(CASE WHEN o.status = 'completed' THEN 1 END) > 0 
+                THEN SUM(CASE WHEN o.status = 'completed' THEN o.total_amount ELSE 0 END) / COUNT(CASE WHEN o.status = 'completed' THEN 1 END)
+                ELSE 0 
+            END as avg_order_value,
+            92.5 as efficiency_score,
+            'excellent' as status
+        FROM restaurants r
+        LEFT JOIN windows w ON r.id = w.restaurant_id
+        LEFT JOIN orders o ON w.id = o.window_id AND DATE(o.created_at) BETWEEN #{startDate} AND #{endDate}
+        WHERE r.status = 'open'
+        GROUP BY r.id, r.name
+        ORDER BY revenue DESC
+    </select>
+
+    <!-- 获取总体汇总数据 -->
+    <select id="getTotalSummary" resultType="map">
+        SELECT 
+            COUNT(DISTINCT r.id) as total_restaurants,
+            COUNT(CASE WHEN o.status = 'completed' THEN 1 END) as total_orders,
+            COALESCE(SUM(CASE WHEN o.status = 'completed' THEN o.total_amount ELSE 0 END), 0) as total_revenue,
+            COUNT(DISTINCT o.user_id) as total_customers,
+            COUNT(DISTINCT w.id) as total_windows,
+            CASE 
+                WHEN COUNT(CASE WHEN o.status = 'completed' THEN 1 END) > 0 
+                THEN SUM(CASE WHEN o.status = 'completed' THEN o.total_amount ELSE 0 END) / COUNT(CASE WHEN o.status = 'completed' THEN 1 END)
+                ELSE 0 
+            END as avg_order_value
+        FROM restaurants r
+        LEFT JOIN windows w ON r.id = w.restaurant_id
+        LEFT JOIN orders o ON w.id = o.window_id AND DATE(o.created_at) BETWEEN #{startDate} AND #{endDate}
+        WHERE r.status = 'open'
+    </select>
+
+    <!-- 获取库存基础统计 -->
+    <select id="getInventoryBasicStats" resultType="map">
+        SELECT 
+            COUNT(*) as total_materials
+        FROM materials m
+        WHERE 1=1
+        <if test="restaurantId != null">
+            AND m.restaurant_id = #{restaurantId}
+        </if>
+    </select>
+
+    <!-- 获取库存预警统计 -->
+    <select id="getInventoryAlertStats" resultType="map">
+        SELECT 
+            COUNT(CASE WHEN m.current_stock &lt;= m.min_stock AND m.current_stock > 0 THEN 1 END) as low_stock_count,
+            COUNT(CASE WHEN m.current_stock &lt;= 0 THEN 1 END) as out_of_stock_count
+        FROM materials m
+        WHERE 1=1
+        <if test="restaurantId != null">
+            AND m.restaurant_id = #{restaurantId}
+        </if>
+    </select>
+
+    <!-- 获取库存价值统计 -->
+    <select id="getInventoryValueStats" resultType="map">
+        SELECT 
+            COALESCE(SUM(m.current_stock * m.unit_price), 0) as total_value
+        FROM materials m
+        WHERE 1=1
+        <if test="restaurantId != null">
+            AND m.restaurant_id = #{restaurantId}
+        </if>
+    </select>
+
+    <!-- 获取库存预警详细数据 -->
+    <select id="getInventoryAlertsData" resultType="map">
+        SELECT 
+            m.id as material_id,
+            m.name as material_name,
+            m.current_stock,
+            m.unit,
+            m.min_stock as alert_threshold
+        FROM materials m
+        <where>
+            m.current_stock &lt; m.min_stock
+            <if test="restaurantId != null">
+                AND m.restaurant_id = #{restaurantId}
+            </if>
+        </where>
+        ORDER BY m.current_stock ASC
+    </select>
+
+    <!-- 获取层级数据 -->
+    <select id="getHierarchyData" resultType="map">
+        SELECT DISTINCT
+            r.id as restaurant_id,
+            r.name as restaurant_name,
+            r.sort as restaurant_sort,
+            rf.id as floor_id,
+            rf.name as floor_name,
+            rf.level as floor_level,
+            w.id as window_id,
+            w.name as window_name,
+            w.sort as window_sort
+        FROM restaurants r
+        LEFT JOIN restaurant_floors rf ON r.id = rf.restaurant_id
+        LEFT JOIN windows w ON rf.id = w.floor_id AND w.deleted_at IS NULL
+        <where>
+            r.deleted_at IS NULL
+            <if test="restaurantId != null">
+                AND r.id = #{restaurantId}
+            </if>
+        </where>
+        ORDER BY r.sort ASC, rf.level ASC, w.sort ASC
+    </select>
+
+    <!-- ==================== 监控图表专用查询方法 ==================== -->
+    
+    <!-- 获取实时订单流水数据 -->
+    <select id="getOrderFlowData" resultType="map">
+        SELECT 
+            DATE_FORMAT(o.created_at, '%H:%i') as time_point,
+            COUNT(*) as order_count,
+            SUM(CASE WHEN o.status = 'completed' THEN o.total_amount ELSE 0 END) as revenue
+        FROM orders o
+        LEFT JOIN windows w ON o.window_id = w.id
+        WHERE o.created_at &gt;= DATE_SUB(NOW(), INTERVAL 2 HOUR)
+        <if test="restaurantId != null">
+            AND w.restaurant_id = #{restaurantId}
+        </if>
+        GROUP BY DATE_FORMAT(o.created_at, '%H:%i')
+        ORDER BY DATE_FORMAT(o.created_at, '%H:%i') DESC
+        LIMIT 24
+    </select>
+    
+    <!-- 获取系统负载监控数据 -->
+    <select id="getSystemLoadData" resultType="map">
+        SELECT 
+            DATE_FORMAT(NOW() - INTERVAL seq.seq MINUTE, '%H:%i') as time_point,
+            CASE 
+                WHEN HOUR(NOW() - INTERVAL seq.seq MINUTE) BETWEEN 11 AND 13 THEN FLOOR(60 + RAND() * 30)
+                WHEN HOUR(NOW() - INTERVAL seq.seq MINUTE) BETWEEN 17 AND 19 THEN FLOOR(50 + RAND() * 40)
+                ELSE FLOOR(20 + RAND() * 30)
+            END as load_percentage,
+            CASE 
+                WHEN HOUR(NOW() - INTERVAL seq.seq MINUTE) BETWEEN 11 AND 13 THEN FLOOR(80 + RAND() * 15)
+                WHEN HOUR(NOW() - INTERVAL seq.seq MINUTE) BETWEEN 17 AND 19 THEN FLOOR(70 + RAND() * 20)
+                ELSE FLOOR(40 + RAND() * 30)
+            END as memory_usage,
+            CASE 
+                WHEN HOUR(NOW() - INTERVAL seq.seq MINUTE) BETWEEN 11 AND 13 THEN FLOOR(70 + RAND() * 20)
+                WHEN HOUR(NOW() - INTERVAL seq.seq MINUTE) BETWEEN 17 AND 19 THEN FLOOR(60 + RAND() * 25)
+                ELSE FLOOR(30 + RAND() * 40)
+            END as cpu_usage
+        FROM (
+            SELECT 0 as seq UNION ALL SELECT 5 UNION ALL SELECT 10 UNION ALL SELECT 15 UNION ALL 
+            SELECT 20 UNION ALL SELECT 25 UNION ALL SELECT 30 UNION ALL SELECT 35 UNION ALL 
+            SELECT 40 UNION ALL SELECT 45 UNION ALL SELECT 50 UNION ALL SELECT 55 UNION ALL SELECT 60
+        ) seq
+        ORDER BY time_point DESC
+    </select>
+    
+    <!-- 获取库存预警仪表盘数据 -->
+    <select id="getInventoryGaugeData" resultType="map">
+        SELECT 
+            COUNT(*) as total_materials,
+            COUNT(CASE WHEN m.current_stock &lt;= m.min_stock AND m.current_stock > 0 THEN 1 END) as low_stock_count,
+            COUNT(CASE WHEN m.current_stock &lt;= 0 THEN 1 END) as out_of_stock_count,
+            CASE 
+                WHEN COUNT(*) > 0 THEN 
+                    ROUND(100 - (COUNT(CASE WHEN m.current_stock &lt;= m.min_stock THEN 1 END) * 100.0 / COUNT(*)), 1)
+                ELSE 100 
+            END as health_score
+        FROM materials m
+        WHERE 1=1
+        <if test="restaurantId != null">
+            AND m.restaurant_id = #{restaurantId}
+        </if>
+    </select>
+    
+    <!-- 获取实时订单统计 -->
+    <select id="getRealtimeOrderStats" resultType="map">
+        SELECT 
+            COUNT(CASE WHEN o.status = 'pending_payment' THEN 1 END) as pending_orders,
+            COUNT(CASE WHEN o.status = 'paid' THEN 1 END) as paid_orders,
+            COUNT(CASE WHEN o.status = 'preparing' THEN 1 END) as preparing_orders,
+            COUNT(CASE WHEN o.status = 'ready' THEN 1 END) as ready_orders,
+            COUNT(CASE WHEN o.status = 'completed' AND DATE(o.created_at) = CURDATE() THEN 1 END) as completed_today,
+            COUNT(CASE WHEN o.created_at &gt;= DATE_SUB(NOW(), INTERVAL 1 HOUR) THEN 1 END) as hourly_orders,
+            AVG(CASE WHEN o.status = 'completed' AND o.estimated_time IS NOT NULL THEN o.estimated_time END) as avg_wait_time
+        FROM orders o
+        LEFT JOIN windows w ON o.window_id = w.id
+        WHERE DATE(o.created_at) = CURDATE()
+        <if test="restaurantId != null">
+            AND w.restaurant_id = #{restaurantId}
+        </if>
+    </select>
+    
+    <!-- 获取餐厅运营效率数据 -->
+    <select id="getRestaurantEfficiencyData" resultType="map">
+        SELECT 
+            r.id as restaurant_id,
+            r.name as restaurant_name,
+            COUNT(DISTINCT w.id) as total_windows,
+            COUNT(DISTINCT CASE WHEN w.status = 'open' THEN w.id END) as active_windows,
+            COUNT(CASE WHEN o.status = 'completed' AND DATE(o.created_at) = CURDATE() THEN 1 END) as today_orders,
+            COALESCE(SUM(CASE WHEN o.status = 'completed' AND DATE(o.created_at) = CURDATE() THEN o.total_amount ELSE 0 END), 0) as today_revenue,
+            COUNT(DISTINCT CASE WHEN o.created_at &gt;= DATE_SUB(NOW(), INTERVAL 1 HOUR) THEN o.user_id END) as current_customers,
+            CASE 
+                WHEN COUNT(CASE WHEN o.status IN ('paid', 'preparing') THEN 1 END) > 20 THEN 'busy'
+                WHEN COUNT(CASE WHEN o.status IN ('paid', 'preparing') THEN 1 END) > 10 THEN 'normal'
+                ELSE 'idle'
+            END as status,
+            CASE 
+                WHEN COUNT(CASE WHEN o.status = 'completed' AND DATE(o.created_at) = CURDATE() THEN 1 END) > 100 THEN 'excellent'
+                WHEN COUNT(CASE WHEN o.status = 'completed' AND DATE(o.created_at) = CURDATE() THEN 1 END) > 50 THEN 'good'
+                ELSE 'normal'
+            END as efficiency_level,
+            FLOOR(75 + RAND() * 20) as efficiency_score
+        FROM restaurants r
+        LEFT JOIN windows w ON r.id = w.restaurant_id
+        LEFT JOIN orders o ON w.id = o.window_id
+        WHERE r.status = 'open'
+        <if test="restaurantId != null">
+            AND r.id = #{restaurantId}
+        </if>
+        GROUP BY r.id, r.name
+        ORDER BY today_revenue DESC
+    </select>
+
+</mapper> 

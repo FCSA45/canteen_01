@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.MenuSwitchRecordMapper">
+
+    <resultMap id="BaseResultMap" type="com.entity.menu.MenuSwitchRecord">
+        <id column="id" jdbcType="BIGINT" property="id"/>
+        <result column="restaurant_id" jdbcType="BIGINT" property="restaurantId"/>
+        <result column="window_id" jdbcType="BIGINT" property="windowId"/>
+        <result column="meal_type" jdbcType="VARCHAR" property="mealType"/>
+        <result column="switch_date" jdbcType="DATE" property="switchDate"/>
+        <result column="switch_time" jdbcType="TIMESTAMP" property="switchTime"/>
+        <result column="switch_type" jdbcType="VARCHAR" property="switchType"/>
+        <result column="source_backup_id" jdbcType="BIGINT" property="sourceBackupId"/>
+        <result column="dishes_count" jdbcType="INTEGER" property="dishesCount"/>
+        <result column="switch_reason" jdbcType="VARCHAR" property="switchReason"/>
+        <result column="operator_id" jdbcType="BIGINT" property="operatorId"/>
+        <result column="operator_name" jdbcType="VARCHAR" property="operatorName"/>
+        <result column="status" jdbcType="VARCHAR" property="status"/>
+        <result column="error_message" jdbcType="VARCHAR" property="errorMessage"/>
+        <result column="created_at" jdbcType="TIMESTAMP" property="createdAt"/>
+        <!-- 关联字段 -->
+        <result column="window_name" jdbcType="VARCHAR" property="windowName"/>
+        <result column="restaurant_name" jdbcType="VARCHAR" property="restaurantName"/>
+        <result column="backup_menu_name" jdbcType="VARCHAR" property="backupMenuName"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, restaurant_id, window_id, meal_type, switch_date, switch_time, switch_type,
+        source_backup_id, dishes_count, switch_reason, operator_id, operator_name,
+        status, error_message, created_at
+    </sql>
+
+    <!-- 插入切换记录 -->
+    <insert id="insertSwitchRecord" parameterType="com.entity.menu.MenuSwitchRecord" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO menu_switch_record (
+            restaurant_id, window_id, meal_type, switch_date, switch_time, switch_type,
+            source_backup_id, dishes_count, switch_reason, operator_id, operator_name,
+            status, error_message, created_at
+        )
+        VALUES (
+            #{restaurantId}, #{windowId}, #{mealType}, #{switchDate}, #{switchTime}, #{switchType},
+            #{sourceBackupId}, #{dishesCount}, #{switchReason}, #{operatorId}, #{operatorName},
+            #{status}, #{errorMessage}, #{createdAt}
+        )
+    </insert>
+
+    <!-- 更新回滚信息 -->
+    <update id="updateRollbackInfo">
+        UPDATE menu_switch_record
+        SET rollback_time = #{rollbackTime},
+            rollback_by = #{rollbackBy},
+            switch_status = 'rollback'
+        WHERE id = #{id}
+    </update>
+
+    <!-- 查询切换统计信息 -->
+    <select id="selectSwitchStats" resultType="java.util.Map">
+        SELECT 
+            switch_type,
+            switch_status,
+            COUNT(1) as switch_count,
+            SUM(affected_dishes_count) as total_affected_dishes,
+            DATE(switch_time) as switch_date
+        FROM menu_switch_record
+        WHERE restaurant_id = #{restaurantId}
+        <if test="startDate != null and endDate != null">
+            AND DATE(switch_time) BETWEEN #{startDate} AND #{endDate}
+        </if>
+        GROUP BY switch_type, switch_status, DATE(switch_time)
+        ORDER BY switch_date DESC, switch_type
+    </select>
+
+    <!-- 查询频繁切换的窗口 -->
+    <select id="selectFrequentSwitchWindows" resultType="java.util.Map">
+        SELECT 
+            m.window_id,
+            w.name as window_name,
+            COUNT(1) as switch_count,
+            COUNT(CASE WHEN m.switch_status = 'failed' THEN 1 END) as failed_count
+        FROM menu_switch_record m
+        LEFT JOIN windows w ON m.window_id = w.id
+        WHERE m.restaurant_id = #{restaurantId}
+        AND DATE(m.switch_time) BETWEEN #{startDate} AND #{endDate}
+        GROUP BY m.window_id, w.name
+        HAVING switch_count >= #{minSwitchCount}
+        ORDER BY switch_count DESC
+    </select>
+
+    <!-- 查询最近的成功切换记录 -->
+    <select id="selectLastSuccessSwitch" resultMap="BaseResultMap">
+        SELECT m.*, au.nickname as switch_by_name, w.name as window_name, r.name as restaurant_name
+        FROM menu_switch_record m
+        LEFT JOIN admin_users au ON m.switch_by = au.id
+        LEFT JOIN windows w ON m.window_id = w.id
+        LEFT JOIN restaurants r ON m.restaurant_id = r.id
+        WHERE m.restaurant_id = #{restaurantId}
+        AND m.window_id = #{windowId}
+        AND m.meal_type = #{mealType}
+        AND m.switch_status = 'success'
+        ORDER BY m.switch_time DESC
+        LIMIT 1
+    </select>
+
+</mapper>

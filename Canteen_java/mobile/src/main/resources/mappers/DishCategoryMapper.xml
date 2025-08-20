@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" 
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.example.demo03.mapper.DishCategoryMapper">
+
+    <!-- 基础字段映射 -->
+    <sql id="baseColumns">
+        dc.id, dc.name, dc.description, dc.image, dc.sort, 
+        dc.is_available, dc.created_at, dc.updated_at
+    </sql>
+
+    <!-- 查询所有分类（包含菜品数量） -->
+    <select id="selectCategoryList" resultType="java.util.Map">
+        SELECT 
+            <include refid="baseColumns"/>,
+            COUNT(d.id) as dish_count,
+            COUNT(CASE WHEN d.is_available = 1 THEN d.id END) as available_dish_count
+        FROM dish_categories dc
+        LEFT JOIN dishes d ON dc.id = d.category_id AND d.deleted_at IS NULL
+        WHERE dc.deleted_at IS NULL
+        GROUP BY dc.id, dc.name, dc.description, dc.image, dc.sort, 
+                 dc.is_available, dc.created_at, dc.updated_at
+        ORDER BY dc.sort ASC, dc.id ASC
+    </select>
+
+    <!-- 查询分类详情（包含菜品信息） -->
+    <select id="selectCategoryDetail" resultType="java.util.Map">
+        SELECT 
+            <include refid="baseColumns"/>,
+            COUNT(d.id) as total_dishes,
+            COUNT(CASE WHEN d.is_available = 1 THEN d.id END) as available_dishes,
+            AVG(d.price) as avg_price,
+            MIN(d.price) as min_price,
+            MAX(d.price) as max_price,
+            COALESCE(SUM(oi.quantity), 0) as total_sold
+        FROM dish_categories dc
+        LEFT JOIN dishes d ON dc.id = d.category_id AND d.deleted_at IS NULL
+        LEFT JOIN order_items oi ON d.id = oi.dish_id
+        LEFT JOIN orders o ON oi.order_id = o.id 
+            AND o.deleted_at IS NULL 
+            AND o.status = 'completed'
+            AND o.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+        WHERE dc.id = #{categoryId} AND dc.deleted_at IS NULL
+        GROUP BY dc.id, dc.name, dc.description, dc.image, dc.sort, 
+                 dc.is_available, dc.created_at, dc.updated_at
+    </select>
+
+    <!-- 查询活跃分类（有可售菜品的分类） -->
+    <select id="selectActiveCategories" resultType="java.util.Map">
+        SELECT 
+            <include refid="baseColumns"/>,
+            COUNT(d.id) as available_dishes,
+            MIN(d.price) as min_price,
+            MAX(d.price) as max_price
+        FROM dish_categories dc
+        INNER JOIN dishes d ON dc.id = d.category_id 
+            AND d.deleted_at IS NULL 
+            AND d.is_available = 1
+        WHERE dc.deleted_at IS NULL AND dc.is_available = 1
+        GROUP BY dc.id, dc.name, dc.description, dc.image, dc.sort, 
+                 dc.is_available, dc.created_at, dc.updated_at
+        HAVING available_dishes > 0
+        ORDER BY dc.sort ASC, dc.id ASC
+    </select>
+
+    <!-- 查询分类销售统计 -->
+    <select id="selectCategorySalesStats" resultType="java.util.Map">
+        SELECT 
+            dc.id,
+            dc.name,
+            COUNT(DISTINCT d.id) as dish_count,
+            COUNT(DISTINCT oi.order_id) as order_count,
+            COALESCE(SUM(oi.quantity), 0) as total_quantity,
+            COALESCE(SUM(oi.quantity * oi.price), 0) as total_revenue,
+            AVG(oi.price) as avg_price
+        FROM dish_categories dc
+        LEFT JOIN dishes d ON dc.id = d.category_id AND d.deleted_at IS NULL
+        LEFT JOIN order_items oi ON d.id = oi.dish_id
+        LEFT JOIN orders o ON oi.order_id = o.id 
+            AND o.deleted_at IS NULL 
+            AND o.status = 'completed'
+            AND (#{startDate} IS NULL OR o.created_at >= #{startDate})
+            AND (#{endDate} IS NULL OR o.created_at &lt;= #{endDate})
+            AND (#{restaurantId} IS NULL OR o.restaurant_id = #{restaurantId})
+        WHERE dc.deleted_at IS NULL
+        GROUP BY dc.id, dc.name
+        ORDER BY total_revenue DESC, total_quantity DESC
+    </select>
+
+    <!-- 更新分类信息 -->
+    <update id="updateCategory">
+        UPDATE dish_categories 
+        SET 
+            name = #{name},
+            description = #{description},
+            image = #{image},
+            sort = #{sort},
+            is_available = #{isAvailable},
+            updated_at = NOW()
+        WHERE id = #{id} AND deleted_at IS NULL
+    </update>
+
+    <!-- 批量更新分类状态 -->
+    <update id="batchUpdateCategoryStatus">
+        UPDATE dish_categories 
+        SET is_available = #{isAvailable}, updated_at = NOW()
+        WHERE id IN 
+        <foreach collection="categoryIds" item="id" open="(" close=")" separator=",">
+            #{id}
+        </foreach>
+        AND deleted_at IS NULL
+    </update>
+
+    <!-- 查询窗口分类（有可售菜品的分类） -->
+    <select id="selectCategoriesByWindow" resultType="java.util.Map">
+        SELECT DISTINCT
+            <include refid="baseColumns"/>,
+            COUNT(DISTINCT d.id) as dish_count
+        FROM dish_categories dc
+        INNER JOIN dishes d ON dc.id = d.category_id AND d.deleted_at IS NULL
+        INNER JOIN window_dishes wd ON d.id = wd.dish_id 
+            AND wd.window_id = #{windowId} 
+            AND wd.is_available = 1
+        WHERE dc.deleted_at IS NULL 
+            AND dc.is_available = 1
+            AND d.is_available = 1
+        GROUP BY dc.id, dc.name, dc.description, dc.image, dc.sort, 
+                 dc.is_available, dc.created_at, dc.updated_at
+        HAVING dish_count > 0
+        ORDER BY dc.sort ASC, dc.id ASC
+    </select>
+
+</mapper> 

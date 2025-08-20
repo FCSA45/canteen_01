@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo03.mapper.WindowBalanceMapper">
+
+    <!-- 通用查询映射结果 -->
+    <resultMap id="BaseResultMap" type="com.example.demo03.entity.WindowBalance">
+        <id column="id" property="id"/>
+        <result column="window_id" property="windowId"/>
+        <result column="balance" property="balance"/>
+        <result column="frozen_balance" property="frozenBalance"/>
+        <result column="total_income" property="totalIncome"/>
+        <result column="today_income" property="todayIncome"/>
+        <result column="total_withdraw" property="totalWithdraw"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <!-- 根据窗口ID获取余额信息 -->
+    <select id="selectByWindowId" resultMap="BaseResultMap">
+        SELECT *
+        FROM window_balance
+        WHERE window_id = #{windowId}
+    </select>
+
+    <!-- 增加余额 -->
+    <update id="addBalance">
+        UPDATE window_balance
+        SET balance = balance + #{amount},
+            update_time = NOW()
+        WHERE window_id = #{windowId}
+    </update>
+
+    <!-- 减少余额 -->
+    <update id="deductBalance">
+        UPDATE window_balance
+        SET balance = balance - #{amount},
+            update_time = NOW()
+        WHERE window_id = #{windowId}
+          AND balance >= #{amount}
+    </update>
+
+    <!-- 冻结余额 -->
+    <update id="freezeBalance">
+        UPDATE window_balance
+        SET balance = balance - #{amount},
+            frozen_balance = frozen_balance + #{amount},
+            update_time = NOW()
+        WHERE window_id = #{windowId}
+          AND balance >= #{amount}
+    </update>
+
+    <!-- 解冻余额 -->
+    <update id="unfreezeBalance">
+        UPDATE window_balance
+        SET balance = balance + #{amount},
+            frozen_balance = frozen_balance - #{amount},
+            update_time = NOW()
+        WHERE window_id = #{windowId}
+          AND frozen_balance >= #{amount}
+    </update>
+
+    <!-- 更新今日收入 -->
+    <update id="updateTodayIncome">
+        UPDATE window_balance
+        SET today_income = today_income + #{amount},
+            update_time = NOW()
+        WHERE window_id = #{windowId}
+    </update>
+
+    <!-- 增加累计收入 -->
+    <update id="addTotalIncome">
+        UPDATE window_balance
+        SET total_income = total_income + #{amount},
+            update_time = NOW()
+        WHERE window_id = #{windowId}
+    </update>
+
+    <!-- 增加累计提现 -->
+    <update id="addTotalWithdraw">
+        UPDATE window_balance
+        SET total_withdraw = total_withdraw + #{amount},
+            update_time = NOW()
+        WHERE window_id = #{windowId}
+    </update>
+
+</mapper> 

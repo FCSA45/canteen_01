@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo03.mapper.WithdrawMapper">
+
+    <!-- 基础结果映射 -->
+    <resultMap id="BaseResultMap" type="com.example.demo03.entity.WithdrawRecord">
+        <id column="id" property="id"/>
+        <result column="window_id" property="windowId"/>
+        <result column="amount" property="amount"/>
+        <result column="status" property="status"/>
+        <result column="bank_card_id" property="bankCardId"/>
+        <result column="bank_info" property="bankInfo"/>
+        <result column="create_time" property="createTime"/>
+        <result column="finish_time" property="finishTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="fail_reason" property="failReason"/>
+        <result column="remark" property="remark"/>
+    </resultMap>
+
+    <!-- 分页查询窗口提现记录 -->
+    <select id="selectUserWithdrawRecords" resultMap="BaseResultMap">
+        SELECT *
+        FROM window_withdraw_records
+        WHERE window_id = #{windowId}
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        <if test="startDate != null">
+            AND create_time &gt;= #{startDate}
+        </if>
+        <if test="endDate != null">
+            AND create_time &lt;= #{endDate}
+        </if>
+        ORDER BY create_time DESC
+    </select>
+    
+    <!-- 获取窗口最近的提现记录 -->
+    <select id="selectRecentWithdrawRecords" resultMap="BaseResultMap">
+        SELECT *
+        FROM window_withdraw_records
+        WHERE window_id = #{windowId}
+        ORDER BY create_time DESC
+        LIMIT #{limit}
+    </select>
+    
+    <!-- 获取窗口当天提现次数 -->
+    <select id="countTodayWithdraws" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM window_withdraw_records
+        WHERE window_id = #{windowId}
+        AND DATE(create_time) = CURDATE()
+    </select>
+</mapper> 

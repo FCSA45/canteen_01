@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AutoImportSettings">
+    <option name="autoReloadType" value="SELECTIVE" />
+  </component>
+  <component name="ChangeListManager">
+    <list default="true" id="ded86f6e-2a09-427b-bf81-0d616919b191" name="更改" comment="GUET">
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/BackHeader-DICDbJP6.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/BackHeader-qV3Es8Eq.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/CartPage-89svgsGM.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/CartPage-DTiWPkRo.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/Dashboard-BH8pOG6c.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/Dashboard-C0Vzqm_g.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/DishDetail-C6hLbdUc.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/DishDetail-D3cwZPp6.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/DishList-Dpt5xud0.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/DishList-zHJYSXEm.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/DishManagement-Dxk46ICz.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/DishManagement-gAICvkPJ.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/FavoriteList-ChP5qNaO.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/FavoriteList-DZnZiei8.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/FeedbackList-CRW2tU85.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/FeedbackList-uIZcFbcM.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/Inventory-BliOW9G8.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/Inventory-Ds_yAQnE.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/Layout-3lmRwBAC.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/Layout-DGOK-Zct.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/Layout-Dci4WYHA.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/Layout-Dm8RFGfW.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/Layout-DnReAVaq.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/Layout-JiWVdalh.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/Login-CsyvvSj6.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/Login-z_WqOKoX.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/Menu-CrSwR2Xg.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/Menu-eeesctY2.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/MenuManagement-3rCq0eJm.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/MenuManagement-BbKzD5rS.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/NotificationSettings-Bj-vQPNQ.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/NotificationSettings-DidV7U0o.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/OrderDetail-C8gbPNQc.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/OrderDetail-DBmGVhyP.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/OrderHistory-Bq3KyUkP.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/OrderHistory-F5B2xRF_.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/OrderList-1XpmnqpZ.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/OrderList-DA063Qdb.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/OrderManagement-C-RENpGk.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/OrderManagement-CFJGimmK.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/Orders-DkO_j_dS.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/Orders-rjYKzvqY.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/PointsHistory-BAEUrTGS.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/PointsHistory-DYf7KVdg.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/Preferences-BJThenue.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/Preferences-BqjKnU0w.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/RecommendationSquare-B5EacNsl.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/RecommendationSquare-YtQfW3zk.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/ReviewList-DbhbpHRu.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/ReviewList-zdz5AUww.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/Staff-BQoc2qIf.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/Staff-Cn386bGv.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/Statistics-CIyU_L-G.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/Statistics-xsTj3oFy.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/Stats-Z3b7WJIH.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/Stats-qgDBFpoU.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/TransactionList-DiCT1Ll3.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/TransactionList-T11630z4.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/UserProfile-CWVlfN0Z.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/UserProfile-Dn207El5.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/WalletPage-BJfvo9a4.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/WalletPage-D3Q2Wqf4.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/WindowManagement-BNl2YZbg.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/WindowManagement-Be4SmSJx.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/Withdraw-CFZWECbR.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/Withdraw-K2pzmMEo.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/WithdrawHistory-CESiY6OH.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/WithdrawHistory-XjTaVtnG.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/index-CUeaqhHS.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/index-CjeFGtzt.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/index-DW7o_AC4.css" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/permission-6D7hEpLD.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/request-Coerp45x.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/xlsx-B4zCxbTf.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/assets/叮咚-C5IQiY7P.mp3" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/fonts/helvetiker_regular.typeface.json" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin-web/dist/index.html" beforeDir="false" afterPath="$PROJECT_DIR$/admin-web/dist/index.html" afterDir="false" />
+    </list>
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="Git.Settings">
+    <option name="PUSH_TAGS">
+      <GitPushTagMode>
+        <option name="argument" value="--tags" />
+        <option name="title" value="All" />
+      </GitPushTagMode>
+    </option>
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$/demo-01" />
+    <option name="ROOT_SYNC" value="DONT_SYNC" />
+  </component>
+  <component name="GitHubPullRequestSearchHistory">{
+  &quot;lastFilter&quot;: {
+    &quot;state&quot;: &quot;OPEN&quot;,
+    &quot;assignee&quot;: &quot;luchangpeng1&quot;
+  }
+}</component>
+  <component name="GithubPullRequestsUISettings">{
+  &quot;selectedUrlAndAccountId&quot;: {
+    &quot;url&quot;: &quot;https://github.com/luchangpeng1/campus-canteen.git&quot;,
+    &quot;accountId&quot;: &quot;b40c814d-2cac-45b5-9629-52077b98cb88&quot;
+  }
+}</component>
+  <component name="PackageJsonUpdateNotifier">
+    <dismissed value="$PROJECT_DIR$/package.json" />
+  </component>
+  <component name="ProjectColorInfo">{
+  &quot;associatedIndex&quot;: 6
+}</component>
+  <component name="ProjectId" id="2xrSiWKerzYGqR3rMaQazhVwxuZ" />
+  <component name="ProjectLevelVcsManager" settingsEditedManually="true" />
+  <component name="ProjectViewState">
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "ASKED_SHARE_PROJECT_CONFIGURATION_FILES": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "SHARE_PROJECT_CONFIGURATION_FILES": "true",
+    "git-widget-placeholder": "master",
+    "kotlin-language-version-configured": "true",
+    "last_opened_file_path": "C:/Users/澄心/Desktop/campus-canteen",
+    "node.js.detected.package.eslint": "true",
+    "node.js.detected.package.tslint": "true",
+    "node.js.selected.package.eslint": "(autodetect)",
+    "node.js.selected.package.tslint": "(autodetect)",
+    "nodejs_package_manager_path": "npm",
+    "project.structure.last.edited": "项目",
+    "project.structure.proportion": "0.0",
+    "project.structure.side.proportion": "0.0",
+    "vue.rearranger.settings.migration": "true"
+  }
+}]]></component>
+  <component name="SharedIndexes">
+    <attachedChunks>
+      <set>
+        <option value="bundled-jdk-9823dce3aa75-28b599e66164-intellij.indexing.shared.core-IU-242.24807.4" />
+        <option value="bundled-js-predefined-d6986cc7102b-5c90d61e3bab-JavaScript-IU-242.24807.4" />
+      </set>
+    </attachedChunks>
+  </component>
+  <component name="SpellCheckerSettings" RuntimeDictionaries="0" Folders="0" CustomDictionaries="0" DefaultDictionary="应用程序级" UseSingleDictionary="true" transferred="true" />
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="默认任务">
+      <changelist id="ded86f6e-2a09-427b-bf81-0d616919b191" name="更改" comment="" />
+      <created>1748694826604</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1748694826604</updated>
+      <workItem from="1748694827661" duration="537000" />
+      <workItem from="1748699571279" duration="273000" />
+    </task>
+    <task id="LOCAL-00001" summary="GUET">
+      <option name="closed" value="true" />
+      <created>1748695310549</created>
+      <option name="number" value="00001" />
+      <option name="presentableId" value="LOCAL-00001" />
+      <option name="project" value="LOCAL" />
+      <updated>1748695310549</updated>
+    </task>
+    <option name="localTasksCounter" value="2" />
+    <servers />
+  </component>
+  <component name="TypeScriptGeneratedFilesManager">
+    <option name="version" value="3" />
+  </component>
+  <component name="VcsManagerConfiguration">
+    <MESSAGE value="GUET" />
+    <option name="LAST_COMMIT_MESSAGE" value="GUET" />
+  </component>
+</project>

@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo02.mapper.OrderMapper">
+
+    <!-- 订单表结果映射 -->
+    <resultMap id="BaseResultMap" type="com.example.demo02.entity.Order">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="order_no" property="orderNo" jdbcType="VARCHAR"/>
+        <result column="user_id" property="userId" jdbcType="BIGINT"/>
+        <result column="user_type" property="userType" jdbcType="VARCHAR"/>
+        <result column="restaurant_id" property="restaurantId" jdbcType="BIGINT"/>
+        <result column="window_id" property="windowId" jdbcType="BIGINT"/>
+        <result column="type" property="type" jdbcType="INTEGER"/>
+        <result column="meal_type" property="mealType" jdbcType="VARCHAR"/>
+        <result column="status" property="status" jdbcType="VARCHAR"/>
+        <result column="payment_status" property="paymentStatus" jdbcType="VARCHAR"/>
+        <result column="total_amount" property="totalAmount" jdbcType="DECIMAL"/>
+        <result column="dish_amount" property="dishAmount" jdbcType="DECIMAL"/>
+        <result column="delivery_fee" property="deliveryFee" jdbcType="DECIMAL"/>
+        <result column="discount_amount" property="discountAmount" jdbcType="DECIMAL"/>
+        <result column="actual_amount" property="actualAmount" jdbcType="DECIMAL"/>
+        <result column="coupon_id" property="couponId" jdbcType="BIGINT"/>
+        <result column="delivery_address" property="deliveryAddress" jdbcType="OTHER"/>
+        <result column="pickup_time" property="pickupTime" jdbcType="TIMESTAMP"/>
+        <result column="remark" property="remark" jdbcType="VARCHAR"/>
+        <result column="queue_number" property="queueNumber" jdbcType="VARCHAR"/>
+        <result column="pickup_code" property="pickupCode" jdbcType="VARCHAR"/>
+        <result column="estimated_time" property="estimatedTime" jdbcType="INTEGER"/>
+        <result column="rating" property="rating" jdbcType="DECIMAL"/>
+        <result column="review_content" property="reviewContent" jdbcType="LONGVARCHAR"/>
+        <result column="cancel_reason" property="cancelReason" jdbcType="VARCHAR"/>
+        <result column="paid_at" property="paidAt" jdbcType="TIMESTAMP"/>
+        <result column="ready_at" property="readyAt" jdbcType="TIMESTAMP"/>
+        <result column="completed_at" property="completedAt" jdbcType="TIMESTAMP"/>
+        <result column="cancelled_at" property="cancelledAt" jdbcType="TIMESTAMP"/>
+        <result column="deleted_at" property="deletedAt" jdbcType="TIMESTAMP"/>
+        <result column="created_at" property="createdAt" jdbcType="TIMESTAMP"/>
+        <result column="updated_at" property="updatedAt" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 基础SQL列 -->
+    <sql id="Base_Column_List">
+        id, order_no, user_id, user_type, restaurant_id, window_id, type, meal_type, status, payment_status,
+        total_amount, dish_amount, delivery_fee, discount_amount, actual_amount, coupon_id,
+        delivery_address, pickup_time, remark, queue_number, pickup_code, estimated_time, rating,
+        review_content, cancel_reason, paid_at, ready_at, completed_at, cancelled_at, deleted_at,
+        created_at, updated_at
+    </sql>
+
+    <!-- 插入订单 -->
+    <insert id="insert" parameterType="com.example.demo02.entity.Order" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO orders (
+            order_no, user_id, user_type, restaurant_id, window_id, type, meal_type, status, payment_status,
+            total_amount, dish_amount, delivery_fee, discount_amount, actual_amount, coupon_id,
+            delivery_address, pickup_time, remark, queue_number, estimated_time,
+            created_at, updated_at
+        ) VALUES (
+            #{orderNo}, #{userId}, #{userType}, #{restaurantId}, #{windowId}, #{type}, #{mealType},
+            #{status}, #{paymentStatus}, #{totalAmount}, #{dishAmount}, #{deliveryFee}, 
+            #{discountAmount}, #{actualAmount}, #{couponId}, #{deliveryAddress}, #{pickupTime},
+            #{remark}, #{queueNumber}, #{estimatedTime}, #{createdAt}, #{updatedAt}
+        )
+    </insert>
+
+    <!-- 根据ID查询订单 -->
+    <select id="selectById" parameterType="java.lang.Long" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM orders
+        WHERE id = #{id} AND deleted_at IS NULL
+    </select>
+
+    <!-- 根据订单号查询订单 -->
+    <select id="selectByOrderNo" parameterType="java.lang.String" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM orders
+        WHERE order_no = #{orderNo} AND deleted_at IS NULL
+    </select>
+
+    <!-- 根据用户ID和状态查询订单（分页） -->
+    <select id="selectByUserIdAndStatus" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM orders
+        WHERE user_id = #{userId} AND user_type = 'student' AND deleted_at IS NULL
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY created_at DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <!-- 根据用户ID和状态统计订单数量 -->
+    <select id="countByUserIdAndStatus" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM orders
+        WHERE user_id = #{userId} AND user_type = 'student' AND deleted_at IS NULL
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+    </select>
+
+    <!-- 根据订单ID和用户ID查询订单 -->
+    <select id="selectByIdAndUserId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM orders
+        WHERE id = #{orderId} AND user_id = #{userId} AND user_type = 'student' AND deleted_at IS NULL
+    </select>
+
+    <!-- 软删除订单 -->
+    <update id="deleteById" parameterType="java.lang.Long">
+        UPDATE orders
+        SET deleted_at = NOW(), updated_at = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <!-- 根据窗口ID查询今日订单数量 -->
+    <select id="countTodayOrdersByWindowId" parameterType="java.lang.Long" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM orders
+        WHERE window_id = #{windowId}
+          AND DATE(created_at) = CURDATE()
+          AND deleted_at IS NULL
+    </select>
+
+    <!-- 查询用户最近的订单 -->
+    <select id="selectRecentOrdersByUserId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM orders
+        WHERE user_id = #{userId} AND user_type = 'student' AND deleted_at IS NULL
+        ORDER BY created_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 查询指定时间范围内的订单 -->
+    <select id="selectOrdersByTimeRange" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM orders
+        WHERE pickup_time BETWEEN #{startTime} AND #{endTime}
+          AND deleted_at IS NULL
+        <if test="windowId != null">
+            AND window_id = #{windowId}
+        </if>
+        ORDER BY pickup_time ASC
+    </select>
+
+    <!-- 查询排队中的订单 -->
+    <select id="selectQueuedOrdersByWindowId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM orders
+        WHERE window_id = #{windowId}
+          AND status IN ('paid', 'preparing')
+          AND deleted_at IS NULL
+        ORDER BY created_at ASC
+    </select>
+
+</mapper> 

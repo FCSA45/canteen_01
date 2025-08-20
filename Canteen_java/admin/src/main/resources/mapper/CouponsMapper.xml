@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.CouponsMapper">
+
+    <resultMap id="BaseResultMap" type="com.entity.system.Coupons">
+            <id property="id" column="id" />
+            <result property="name" column="name" />
+            <result property="type" column="type" />
+            <result property="description" column="description" />
+            <result property="discountType" column="discount_type" />
+            <result property="discountValue" column="discount_value" />
+            <result property="minAmount" column="min_amount" />
+            <result property="maxDiscount" column="max_discount" />
+            <result property="totalCount" column="total_count" />
+            <result property="usedCount" column="used_count" />
+            <result property="perUserLimit" column="per_user_limit" />
+            <result property="validDays" column="valid_days" />
+            <result property="startTime" column="start_time" />
+            <result property="endTime" column="end_time" />
+            <result property="applicableCanteens" column="applicable_canteens" />
+            <result property="applicableCategories" column="applicable_categories" />
+            <result property="status" column="status" />
+            <result property="createdAt" column="created_at" />
+            <result property="updatedAt" column="updated_at" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id,name,type,description,discount_type,discount_value,
+        min_amount,max_discount,total_count,used_count,per_user_limit,
+        valid_days,start_time,end_time,applicable_canteens,applicable_categories,
+        status,created_at,updated_at
+    </sql>
+</mapper>

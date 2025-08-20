@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.SystemConfigMapper">
+
+    <!-- 基础结果映射 -->
+    <resultMap id="BaseResultMap" type="com.example.demo01.pojo.SystemConfig">
+        <id column="id" jdbcType="BIGINT" property="id" />
+        <result column="key" jdbcType="VARCHAR" property="key" />
+        <result column="value" jdbcType="VARCHAR" property="value" />
+        <result column="description" jdbcType="VARCHAR" property="description" />
+        <result column="type" jdbcType="VARCHAR" property="type" />
+        <result column="category" jdbcType="VARCHAR" property="category" />
+        <result column="is_public" jdbcType="TINYINT" property="isPublic" />
+        <result column="created_at" jdbcType="TIMESTAMP" property="createdAt" />
+        <result column="updated_at" jdbcType="TIMESTAMP" property="updatedAt" />
+    </resultMap>
+
+    <!-- 根据分类查询配置 -->
+    <select id="selectByCategory" resultMap="BaseResultMap">
+        SELECT * FROM system_configs
+        WHERE category = #{category}
+    </select>
+
+    <!-- 根据键查询配置 -->
+    <select id="selectByKey" resultMap="BaseResultMap">
+        SELECT * FROM system_configs
+        WHERE `key` = #{key}
+    </select>
+</mapper> 

@@ -1,0 +1,25 @@
+﻿# IDE
+.vscode/
+.idea/
+
+# Node / Frontend
+node_modules/
+dist/
+build/
+coverage/
+
+# Java / Maven
+target/
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+**/target/
+**/node_modules/
+**/dist/
+**/build/
+**/.idea/
+**/.vscode/
+Canteen_java/**/src/main/resources/application.yml
+Canteen_java/**/src/main/resources/application.yml

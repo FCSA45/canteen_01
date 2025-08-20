@@ -1,0 +1,412 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" 
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.example.demo03.mapper.WindowMapper">
+
+    <!-- 基础字段映射 -->
+    <sql id="baseColumns">
+        w.id, w.restaurant_id, w.name, w.floor, w.position, w.window_type, 
+        w.capacity, w.contact_phone, w.business_hours, w.status, w.is_popular, 
+        w.description, w.image, w.sort, w.created_at, w.updated_at
+    </sql>
+
+    <!-- 窗口详情查询（包含餐厅信息） -->
+    <select id="selectWindowDetail" resultType="java.util.Map">
+        SELECT 
+            <include refid="baseColumns"/>,
+            r.name as restaurantName,
+            r.location as restaurantAddress,
+            null as restaurantHours,
+            ws.real_name as managerName,
+            ws.phone as managerPhone,
+            ws.staff_id as managerStaffId,
+            COUNT(DISTINCT o.id) as todayOrders,
+            COALESCE(SUM(CASE WHEN DATE(o.created_at) = CURDATE() THEN o.total_amount ELSE 0 END), 0) as todayRevenue,
+            COUNT(DISTINCT CASE WHEN o.status = 'pending' THEN o.id END) as pendingOrders,
+            COUNT(DISTINCT CASE WHEN o.status = 'processing' THEN o.id END) as processingOrders,
+            AVG(CASE WHEN o.completed_at IS NOT NULL AND o.paid_at IS NOT NULL 
+                THEN TIMESTAMPDIFF(MINUTE, o.paid_at, o.completed_at) END) as avgPreparationTime
+        FROM windows w
+        LEFT JOIN restaurants r ON w.restaurant_id = r.id AND r.deleted_at IS NULL
+        LEFT JOIN window_staff_users ws ON w.manager_id = ws.id AND ws.deleted_at IS NULL
+        LEFT JOIN orders o ON w.id = o.window_id AND o.deleted_at IS NULL
+        WHERE w.id = #{windowId} AND w.deleted_at IS NULL
+        GROUP BY w.id, w.restaurant_id, w.name, w.floor, w.position, w.window_type, 
+                 w.capacity, w.contact_phone, w.business_hours, w.status, w.is_popular, 
+                 w.description, w.image, w.sort, w.created_at, w.updated_at,
+                 r.name, r.location, ws.real_name, ws.phone, ws.staff_id
+    </select>
+
+    <!-- 查询窗口今日统计 -->
+    <select id="selectWindowTodayStats" resultType="java.util.Map">
+        SELECT 
+            COUNT(DISTINCT o.id) as order_count,
+            COALESCE(SUM(o.total_amount), 0) as revenue,
+            COUNT(DISTINCT CASE WHEN o.status = 'pending' THEN o.id END) as pending_count,
+            COUNT(DISTINCT CASE WHEN o.status = 'processing' THEN o.id END) as processing_count,
+            COUNT(DISTINCT CASE WHEN o.status = 'completed' THEN o.id END) as completed_count,
+            COUNT(DISTINCT CASE WHEN o.status = 'cancelled' THEN o.id END) as cancelled_count,
+            AVG(CASE WHEN o.completed_at IS NOT NULL AND o.paid_at IS NOT NULL 
+                THEN TIMESTAMPDIFF(MINUTE, o.paid_at, o.completed_at) END) as avg_time
+        FROM windows w
+        LEFT JOIN orders o ON w.id = o.window_id 
+            AND DATE(o.created_at) = CURDATE() 
+            AND o.deleted_at IS NULL
+        WHERE w.id = #{windowId} AND w.deleted_at IS NULL
+        GROUP BY w.id
+    </select>
+
+    <!-- 查询窗口订单状态统计 -->
+    <select id="selectWindowOrderStatusCount" resultType="java.util.Map">
+        SELECT 
+            o.status,
+            COUNT(*) as count
+        FROM orders o
+        INNER JOIN windows w ON o.window_id = w.id
+        WHERE w.id = #{windowId} 
+            AND o.deleted_at IS NULL 
+            AND w.deleted_at IS NULL
+            AND DATE(o.created_at) = CURDATE()
+        GROUP BY o.status
+    </select>
+
+    <!-- 更新窗口综合信息 -->
+    <update id="updateWindowComprehensive">
+        UPDATE windows 
+        SET 
+            name = #{name},
+            window_type = #{windowType},
+            position = #{position},
+            contact_phone = #{contactPhone},
+            business_hours = #{operatingHours},
+            description = #{description},
+            updated_at = NOW()
+        WHERE id = #{id} AND deleted_at IS NULL
+    </update>
+
+    <!-- 更新窗口图片 -->
+    <update id="updateWindowImage">
+        UPDATE windows 
+        SET 
+            image = #{imageUrl},
+            updated_at = NOW()
+        WHERE id = #{id} AND deleted_at IS NULL
+    </update>
+
+    <!-- 查询餐厅楼层窗口列表 -->
+    <select id="selectWindowsByRestaurantAndFloor" resultType="java.util.Map">
+        SELECT 
+            <include refid="baseColumns"/>,
+            COUNT(DISTINCT o.id) as todayOrders,
+            COALESCE(SUM(CASE WHEN DATE(o.created_at) = CURDATE() THEN o.total_amount ELSE 0 END), 0) as todayRevenue
+        FROM windows w
+        LEFT JOIN orders o ON w.id = o.window_id AND o.deleted_at IS NULL
+        WHERE w.restaurant_id = #{restaurantId} 
+            AND w.floor = #{floor}
+            AND w.deleted_at IS NULL
+        GROUP BY w.id, w.restaurant_id, w.name, w.floor, w.position, w.window_type, 
+                 w.capacity, w.contact_phone, w.business_hours, w.status, w.is_popular, 
+                 w.description, w.image, w.sort, w.created_at, w.updated_at
+        ORDER BY w.sort ASC, w.id ASC
+    </select>
+
+    <!-- 查询热门窗口列表 -->
+    <select id="selectPopularWindows" resultType="java.util.Map">
+        SELECT 
+            <include refid="baseColumns"/>,
+            r.name as restaurantName,
+            COUNT(DISTINCT o.id) as totalOrders,
+            COALESCE(SUM(o.total_amount), 0) as totalRevenue
+        FROM windows w
+        INNER JOIN restaurants r ON w.restaurant_id = r.id AND r.deleted_at IS NULL
+        LEFT JOIN orders o ON w.id = o.window_id 
+            AND o.deleted_at IS NULL 
+            AND o.status IN ('completed', 'processing')
+            AND o.created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+        WHERE w.is_popular = 1 
+            AND w.status = 'open'
+            AND w.deleted_at IS NULL
+        GROUP BY w.id, w.restaurant_id, w.name, w.floor, w.position, w.window_type, 
+                 w.capacity, w.contact_phone, w.business_hours, w.status, w.is_popular, 
+                 w.description, w.image, w.sort, w.created_at, w.updated_at, r.name
+        ORDER BY totalOrders DESC, w.sort ASC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 查询活跃窗口列表（有订单的窗口） -->
+    <select id="selectActiveWindows" resultType="java.util.Map">
+        SELECT 
+            <include refid="baseColumns"/>,
+            r.name as restaurantName,
+            COUNT(DISTINCT o.id) as todayOrders,
+            COALESCE(SUM(CASE WHEN DATE(o.created_at) = CURDATE() THEN o.total_amount ELSE 0 END), 0) as todayRevenue,
+            MAX(o.created_at) as lastOrderTime
+        FROM windows w
+        INNER JOIN restaurants r ON w.restaurant_id = r.id AND r.deleted_at IS NULL
+        INNER JOIN orders o ON w.id = o.window_id AND o.deleted_at IS NULL
+        WHERE w.status = 'open' AND w.deleted_at IS NULL
+        GROUP BY w.id, w.restaurant_id, w.name, w.floor, w.position, w.window_type, 
+                 w.capacity, w.contact_phone, w.business_hours, w.status, w.is_popular, 
+                 w.description, w.image, w.sort, w.created_at, w.updated_at, r.name
+        HAVING todayOrders > 0
+        ORDER BY todayOrders DESC, lastOrderTime DESC
+    </select>
+
+    <!-- 批量更新窗口状态 -->
+    <update id="batchUpdateWindowStatus">
+        UPDATE windows 
+        SET status = #{status}, updated_at = NOW()
+        WHERE id IN 
+        <foreach collection="windowIds" item="id" open="(" close=")" separator=",">
+            #{id}
+        </foreach>
+        AND deleted_at IS NULL
+    </update>
+
+    <!-- 窗口列表查询（包含统计信息） -->
+    <select id="selectWindowListWithStats" resultType="java.util.Map">
+        SELECT 
+            <include refid="baseColumns"/>,
+            r.name as restaurantName,
+            ws.real_name as managerName,
+            COUNT(DISTINCT o.id) as todayOrders,
+            COALESCE(SUM(CASE WHEN DATE(o.created_at) = CURDATE() THEN o.total_amount ELSE 0 END), 0) as todayRevenue,
+            COUNT(DISTINCT CASE WHEN o.status = 'pending' THEN o.id END) as pendingOrders,
+            COUNT(DISTINCT CASE WHEN o.status = 'processing' THEN o.id END) as processingOrders,
+            AVG(CASE WHEN o.completed_at IS NOT NULL AND o.paid_at IS NOT NULL 
+                THEN TIMESTAMPDIFF(MINUTE, o.paid_at, o.completed_at) END) as avgTime
+        FROM windows w
+        LEFT JOIN restaurants r ON w.restaurant_id = r.id AND r.deleted_at IS NULL
+        LEFT JOIN window_staff_users ws ON w.manager_id = ws.id AND ws.deleted_at IS NULL
+        LEFT JOIN orders o ON w.id = o.window_id AND o.deleted_at IS NULL
+        WHERE w.deleted_at IS NULL
+        <if test="restaurantId != null">
+            AND w.restaurant_id = #{restaurantId}
+        </if>
+        <if test="status != null and status != &quot;&quot;">
+            AND w.status = #{status}
+        </if>
+        <if test="windowType != null and windowType != &quot;&quot;">
+            AND w.window_type = #{windowType}
+        </if>
+        <if test="managerId != null">
+            AND w.manager_id = #{managerId}
+        </if>
+        GROUP BY w.id, w.restaurant_id, w.name, w.floor, w.position, w.window_type, 
+                 w.capacity, w.contact_phone, w.business_hours, w.status, w.is_popular, 
+                 w.description, w.image, w.sort, w.created_at, w.updated_at, 
+                 r.name, ws.real_name
+        ORDER BY w.is_popular DESC, w.sort ASC, w.created_at DESC
+    </select>
+
+    <!-- 窗口余额统计结果映射 -->
+    <resultMap id="WindowBalanceStatsMap" type="com.example.demo03.dto.WindowBalanceStats">
+        <result column="window_id" property="windowId"/>
+        <result column="balance" property="balance"/>
+        <result column="frozen_balance" property="frozenBalance"/>
+        <result column="available_balance" property="availableBalance"/>
+        <result column="today_income" property="todayIncome"/>
+        <result column="month_income" property="monthIncome"/>
+        <result column="total_income" property="totalIncome"/>
+        <result column="total_withdraw" property="totalWithdraw"/>
+        <result column="pending_withdraw" property="pendingWithdraw"/>
+    </resultMap>
+
+    <!-- 获取窗口余额统计信息 -->
+    <select id="getBalanceStatsByWindowId" parameterType="long" resultMap="WindowBalanceStatsMap">
+        SELECT 
+            wb.window_id,
+            wb.balance,
+            wb.frozen_balance,
+            (wb.balance - wb.frozen_balance) as available_balance,
+            wb.today_income,
+            (
+                SELECT COALESCE(SUM(amount), 0)
+                FROM window_balance_logs
+                WHERE window_id = #{windowId}
+                  AND type = 'income'
+                  AND create_time >= DATE_FORMAT(NOW(), '%Y-%m-01')
+                  AND create_time &lt; DATE_ADD(DATE_FORMAT(NOW(), '%Y-%m-01'), INTERVAL 1 MONTH)
+            ) as month_income,
+            wb.total_income,
+            wb.total_withdraw,
+            COALESCE(pending.pending_amount, 0) as pending_withdraw
+        FROM window_balance wb
+        LEFT JOIN (
+            SELECT 
+                window_id,
+                SUM(amount) as pending_amount
+            FROM window_withdraw_records 
+            WHERE status IN ('pending', 'processing')
+            GROUP BY window_id
+        ) pending ON wb.window_id = pending.window_id
+        WHERE wb.window_id = #{windowId}
+    </select>
+
+    <!-- 计算窗口今日收入 -->
+    <select id="getTodayIncomeByWindowId" parameterType="long" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(amount), 0)
+        FROM window_balance_logs
+        WHERE window_id = #{windowId}
+          AND type = 'income'
+          AND DATE(create_time) = CURDATE()
+    </select>
+
+    <!-- 计算窗口本月收入 -->
+    <select id="getMonthIncomeByWindowId" parameterType="long" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(amount), 0)
+        FROM window_balance_logs
+        WHERE window_id = #{windowId}
+          AND type = 'income'
+          AND create_time >= DATE_FORMAT(NOW(), '%Y-%m-01')
+          AND create_time &lt; DATE_ADD(DATE_FORMAT(NOW(), '%Y-%m-01'), INTERVAL 1 MONTH)
+    </select>
+
+    <!-- 更新窗口基本信息 -->
+    <update id="updateWindowInfo" parameterType="com.example.demo03.entity.Window">
+        UPDATE windows 
+        SET 
+            name = #{name},
+            description = #{description},
+            contact_phone = #{contactPhone},
+            image = #{image},
+            window_type = #{windowType},
+            position = #{position},
+            business_hours = #{businessHours},
+            status = #{status},
+            updated_at = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <!-- 更新窗口余额统计 -->
+    <update id="updateWindowBalanceStats" parameterType="long">
+        UPDATE window_balance 
+        SET 
+            today_income = (
+                SELECT COALESCE(SUM(amount), 0)
+                FROM window_balance_logs
+                WHERE window_id = #{windowId}
+                  AND type = 'income'
+                  AND DATE(create_time) = CURDATE()
+            ),
+            update_time = NOW()
+        WHERE window_id = #{windowId}
+    </update>
+
+    <!-- 获取窗口完整信息 -->
+    <select id="getWindowFullInfo" parameterType="long" resultType="map">
+        SELECT 
+            w.id as window_id,
+            w.name as window_name,
+            w.description,
+            w.contact_phone,
+            w.image,
+            w.window_type,
+            w.position,
+            w.business_hours,
+            w.status,
+            w.rating,
+            w.rating_count,
+            w.queue_count,
+            w.avg_wait_time,
+            w.created_at,
+            w.updated_at,
+            wb.balance,
+            wb.frozen_balance,
+            (wb.balance - wb.frozen_balance) as available_balance,
+            COALESCE(
+                (SELECT SUM(total_revenue) FROM window_statistics 
+                 WHERE window_id = #{windowId} AND stat_type = 'daily' AND stat_date = CURDATE()),
+                wb.today_income
+            ) as today_income,
+            COALESCE(
+                (SELECT SUM(total_revenue) FROM window_statistics 
+                 WHERE window_id = #{windowId} AND stat_type = 'daily' 
+                 AND stat_date &gt;= DATE_FORMAT(NOW(), '%Y-%m-01')
+                 AND stat_date &lt; DATE_ADD(DATE_FORMAT(NOW(), '%Y-%m-01'), INTERVAL 1 MONTH)),
+                (SELECT COALESCE(SUM(amount), 0)
+                 FROM window_balance_logs
+                 WHERE window_id = #{windowId}
+                   AND type = 'income'
+                   AND create_time &gt;= DATE_FORMAT(NOW(), '%Y-%m-01')
+                   AND create_time &lt; DATE_ADD(DATE_FORMAT(NOW(), '%Y-%m-01'), INTERVAL 1 MONTH))
+            ) as month_income,
+            wb.total_income,
+            wb.total_withdraw,
+            r.name as restaurant_name,
+            rf.name as floor_name
+        FROM windows w
+        LEFT JOIN window_balance wb ON w.id = wb.window_id
+        LEFT JOIN restaurants r ON w.restaurant_id = r.id
+        LEFT JOIN restaurant_floors rf ON w.floor_id = rf.id
+        WHERE w.id = #{windowId} 
+          AND w.deleted_at IS NULL
+    </select>
+
+    <!-- ================= 新增的汇总表查询方法 ================= -->
+    
+    <!-- 从window_statistics汇总表计算本月收入 -->
+    <select id="getMonthIncomeFromStatistics" parameterType="long" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(total_revenue), 0)
+        FROM window_statistics
+        WHERE window_id = #{windowId}
+          AND stat_type = 'daily'
+          AND stat_date >= DATE_FORMAT(NOW(), '%Y-%m-01')
+          AND stat_date &lt; DATE_ADD(DATE_FORMAT(NOW(), '%Y-%m-01'), INTERVAL 1 MONTH)
+    </select>
+    
+    <!-- 从window_statistics汇总表获取今日收入 -->
+    <select id="getTodayIncomeFromStatistics" parameterType="long" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(total_revenue), 0)
+        FROM window_statistics
+        WHERE window_id = #{windowId}
+          AND stat_type = 'daily'
+          AND stat_date = CURDATE()
+    </select>
+    
+    <!-- 从window_statistics表获取收入趋势数据 -->
+    <select id="getIncomeTrendFromStatistics" resultType="java.util.Map">
+        SELECT 
+            stat_date as date,
+            total_revenue as income,
+            order_count,
+            customer_count,
+            avg_order_value,
+            completion_rate,
+            peak_hour
+        FROM window_statistics
+        WHERE window_id = #{windowId}
+          AND stat_type = 'daily'
+          AND stat_date >= DATE_SUB(CURDATE(), INTERVAL #{days} DAY)
+          AND stat_date &lt;= CURDATE()
+        ORDER BY stat_date ASC
+    </select>
+    
+    <!-- 获取窗口在指定日期范围内的每日统计数据 -->
+    <select id="getDailyStatsInRange" resultType="java.util.Map">
+        SELECT 
+            stat_date as date,
+            total_revenue as revenue,
+            order_count,
+            customer_count,
+            completed_orders,
+            cancelled_orders,
+            avg_order_value,
+            completion_rate,
+            peak_hour,
+            popular_dishes,
+            payment_methods,
+            order_types,
+            hourly_stats,
+            created_at,
+            updated_at
+        FROM window_statistics
+        WHERE window_id = #{windowId}
+          AND stat_type = 'daily'
+          AND stat_date >= #{startDate}
+          AND stat_date &lt;= #{endDate}
+        ORDER BY stat_date ASC
+    </select>
+
+</mapper>

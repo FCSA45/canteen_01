@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.CurrentMenuConfigMapper">
+
+    <!-- 结果映射 -->
+    <resultMap id="CurrentMenuConfigResultMap" type="com.entity.menu.CurrentMenuConfig">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="restaurant_id" property="restaurantId" jdbcType="BIGINT"/>
+        <result column="window_id" property="windowId" jdbcType="BIGINT"/>
+        <result column="dish_id" property="dishId" jdbcType="BIGINT"/>
+        <result column="meal_type" property="mealType" jdbcType="VARCHAR"/>
+        <result column="config_date" property="configDate" jdbcType="DATE"/>
+        <result column="display_order" property="displayOrder" jdbcType="INTEGER"/>
+        <result column="is_active" property="isActive" jdbcType="BIT"/>
+        <result column="special_price" property="specialPrice" jdbcType="DECIMAL"/>
+        <result column="daily_limit" property="dailyLimit" jdbcType="INTEGER"/>
+        <result column="current_sold" property="currentSold" jdbcType="INTEGER"/>
+        <result column="start_time" property="startTime" jdbcType="TIME"/>
+        <result column="end_time" property="endTime" jdbcType="TIME"/>
+        <result column="is_recommended" property="isRecommended" jdbcType="BIT"/>
+        <result column="tags" property="tags" jdbcType="VARCHAR"/>
+        <result column="config_notes" property="configNotes" jdbcType="VARCHAR"/>
+        <result column="created_by" property="createdBy" jdbcType="BIGINT"/>
+        <result column="created_at" property="createdAt" jdbcType="TIMESTAMP"/>
+        <result column="updated_by" property="updatedBy" jdbcType="BIGINT"/>
+        <result column="updated_at" property="updatedAt" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 基础字段 -->
+    <sql id="Base_Column_List">
+        id, restaurant_id, window_id, dish_id, meal_type, config_date, display_order, 
+        is_active, special_price, daily_limit, current_sold, start_time, end_time, 
+        is_recommended, tags, config_notes, created_by, created_at, updated_by, updated_at
+    </sql>
+
+    <!-- 根据条件查询有效菜单配置 -->
+    <select id="selectActiveMenuByConditions" resultMap="CurrentMenuConfigResultMap">
+        SELECT 
+            <include refid="Base_Column_List"/>
+        FROM current_menu_config 
+        WHERE restaurant_id = #{restaurantId}
+        <if test="windowId != null">
+            AND window_id = #{windowId}
+        </if>
+        <if test="mealType != null and mealType != ''">
+            AND meal_type = #{mealType}
+        </if>
+        AND config_date = #{configDate}
+        AND is_active = 1
+        ORDER BY display_order ASC, id ASC
+    </select>
+
+    <!-- 根据餐厅ID和日期查询菜单配置 -->
+    <select id="selectByRestaurantAndDate" resultMap="CurrentMenuConfigResultMap">
+        SELECT 
+            <include refid="Base_Column_List"/>
+        FROM current_menu_config 
+        WHERE restaurant_id = #{restaurantId}
+        AND config_date = #{configDate}
+        AND is_active = 1
+        ORDER BY meal_type, window_id, display_order ASC
+    </select>
+
+    <!-- 查询推荐菜品 -->
+    <select id="selectRecommendedDishes" resultMap="CurrentMenuConfigResultMap">
+        SELECT 
+            <include refid="Base_Column_List"/>
+        FROM current_menu_config 
+        WHERE restaurant_id = #{restaurantId}
+        AND config_date = #{configDate}
+        AND is_active = 1
+        AND is_recommended = 1
+        ORDER BY display_order ASC
+    </select>
+
+    <!-- 批量更新销售数量 -->
+    <update id="batchUpdateSoldCount">
+        <foreach collection="list" item="item" separator=";">
+            UPDATE current_menu_config 
+            SET current_sold = #{item.currentSold},
+                updated_at = NOW()
+            WHERE id = #{item.id}
+        </foreach>
+    </update>
+
+    <!-- 获取菜单配置统计信息 -->
+    <select id="selectConfigStats" resultType="map">
+        SELECT 
+            config_date,
+            meal_type,
+            COUNT(*) as dish_count,
+            SUM(current_sold) as total_sold,
+            AVG(current_sold) as avg_sold,
+            COUNT(CASE WHEN is_recommended = 1 THEN 1 END) as recommended_count
+        FROM current_menu_config 
+        WHERE restaurant_id = #{restaurantId}
+        AND config_date BETWEEN #{startDate} AND #{endDate}
+        AND is_active = 1
+        GROUP BY config_date, meal_type
+        ORDER BY config_date DESC, meal_type
+    </select>
+
+    <!-- 检查菜品是否已存在于当前菜单配置中 -->
+    <select id="countExistingConfig" resultType="int">
+        SELECT COUNT(*)
+        FROM current_menu_config
+        WHERE restaurant_id = #{restaurantId}
+        AND window_id = #{windowId}
+        AND dish_id = #{dishId}
+        AND meal_type = #{mealType}
+        AND config_date = #{configDate}
+    </select>
+
+    <!-- 根据多个ID查询 -->
+    <select id="selectByIds" resultMap="CurrentMenuConfigResultMap">
+        SELECT 
+            <include refid="Base_Column_List"/>
+        FROM current_menu_config 
+        WHERE id IN 
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
+    <!-- 根据餐厅ID、窗口ID、餐次类型和日期删除 -->
+    <delete id="deleteByConditions">
+        DELETE FROM current_menu_config 
+        WHERE restaurant_id = #{restaurantId}
+        <if test="windowId != null">
+            AND window_id = #{windowId}
+        </if>
+        <if test="mealType != null and mealType != ''">
+            AND meal_type = #{mealType}
+        </if>
+        AND config_date = #{configDate}
+    </delete>
+
+    <!-- 根据日期范围删除过期配置 -->
+    <delete id="deleteExpiredConfigs">
+        DELETE FROM current_menu_config 
+        WHERE config_date &lt; #{expireDate}
+    </delete>
+
+</mapper>

@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" 
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.example.demo03.mapper.RestaurantMapper">
+
+    <!-- 基础字段映射 -->
+    <sql id="baseColumns">
+        r.id, r.name, r.description, r.location, r.phone, r.image_url,
+        r.business_hours, r.created_at, r.updated_at, r.status
+    </sql>
+
+    <!-- 查询所有餐厅列表（包含楼层信息） -->
+    <select id="selectRestaurantList" resultType="java.util.Map">
+        SELECT 
+            <include refid="baseColumns"/>,
+            COUNT(DISTINCT w.floor) as floor_count,
+            COUNT(w.id) as window_count,
+            GROUP_CONCAT(DISTINCT w.floor ORDER BY w.floor) as floors
+        FROM restaurants r
+        LEFT JOIN windows w ON r.id = w.restaurant_id AND w.deleted_at IS NULL
+        WHERE r.deleted_at IS NULL
+        GROUP BY r.id, r.name, r.description, r.location, r.phone, r.image_url,
+                 r.business_hours, r.created_at, r.updated_at, r.status
+        ORDER BY r.id ASC
+    </select>
+
+    <!-- 根据餐厅ID查询餐厅详情（包含窗口信息） -->
+    <select id="selectRestaurantDetail" resultType="java.util.Map">
+        SELECT 
+            <include refid="baseColumns"/>,
+            COUNT(w.id) as window_count,
+            COUNT(DISTINCT w.floor) as floor_count,
+            GROUP_CONCAT(DISTINCT w.floor ORDER BY w.floor) as floors,
+            AVG(CASE WHEN w.status = 'open' THEN 1 ELSE 0 END) as open_rate
+        FROM restaurants r
+        LEFT JOIN windows w ON r.id = w.restaurant_id AND w.deleted_at IS NULL
+        WHERE r.id = #{restaurantId} AND r.deleted_at IS NULL
+        GROUP BY r.id, r.name, r.description, r.location, r.phone, r.image_url, 
+                 r.business_hours, r.created_at, r.updated_at, r.status
+    </select>
+
+    <!-- 查询餐厅的窗口列表 -->
+    <select id="selectRestaurantWindows" resultType="java.util.Map">
+        SELECT 
+            w.id, w.name, w.floor, w.position, w.window_type, w.status,
+            w.capacity, w.contact_phone, w.business_hours as window_hours,
+            w.is_popular, w.description as window_desc,
+            COUNT(o.id) as today_orders,
+            COALESCE(SUM(o.total_amount), 0) as today_revenue
+        FROM windows w
+        LEFT JOIN orders o ON w.id = o.window_id 
+            AND DATE(o.created_at) = CURDATE() 
+            AND o.deleted_at IS NULL
+            AND o.status NOT IN ('cancelled', 'refunded')
+        WHERE w.restaurant_id = #{restaurantId} AND w.deleted_at IS NULL
+        GROUP BY w.id, w.name, w.floor, w.position, w.window_type, w.status,
+                 w.capacity, w.contact_phone, w.business_hours, w.is_popular, w.description
+        ORDER BY w.floor ASC, w.id ASC
+    </select>
+
+    <!-- 查询餐厅统计信息 -->
+    <select id="selectRestaurantStats" resultType="java.util.Map">
+        SELECT 
+            COUNT(DISTINCT w.id) as total_windows,
+            COUNT(DISTINCT CASE WHEN w.status = 'open' THEN w.id END) as open_windows,
+            COUNT(DISTINCT w.floor) as total_floors,
+            COUNT(DISTINCT o.id) as today_orders,
+            COALESCE(SUM(o.total_amount), 0) as today_revenue,
+            COUNT(DISTINCT CASE WHEN o.status = 'pending' THEN o.id END) as pending_orders,
+            COUNT(DISTINCT CASE WHEN o.status = 'processing' THEN o.id END) as processing_orders,
+            COUNT(DISTINCT CASE WHEN o.status = 'completed' THEN o.id END) as completed_orders,
+            AVG(CASE WHEN o.completed_at IS NOT NULL AND o.paid_at IS NOT NULL 
+                THEN TIMESTAMPDIFF(MINUTE, o.paid_at, o.completed_at) END) as avg_preparation_time
+        FROM restaurants r
+        LEFT JOIN windows w ON r.id = w.restaurant_id AND w.deleted_at IS NULL
+        LEFT JOIN orders o ON w.id = o.window_id 
+            AND DATE(o.created_at) = CURDATE() 
+            AND o.deleted_at IS NULL
+        WHERE r.id = #{restaurantId} AND r.deleted_at IS NULL
+        GROUP BY r.id
+    </select>
+
+    <!-- 根据楼层查询餐厅列表 -->
+    <select id="selectRestaurantsByFloor" resultType="java.util.Map">
+        SELECT DISTINCT
+            <include refid="baseColumns"/>
+        FROM restaurants r
+        INNER JOIN windows w ON r.id = w.restaurant_id 
+        WHERE w.floor = #{floor} 
+            AND r.deleted_at IS NULL 
+            AND w.deleted_at IS NULL
+        ORDER BY r.id ASC
+    </select>
+
+    <!-- 查询活跃餐厅列表（有营业窗口的餐厅） -->
+    <select id="selectActiveRestaurants" resultType="java.util.Map">
+        SELECT 
+            <include refid="baseColumns"/>,
+            COUNT(w.id) as active_windows,
+            COUNT(DISTINCT w.floor) as floors_count
+        FROM restaurants r
+        INNER JOIN windows w ON r.id = w.restaurant_id 
+            AND w.status = 'open' 
+            AND w.deleted_at IS NULL
+        WHERE r.status = 'open' AND r.deleted_at IS NULL
+        GROUP BY r.id, r.name, r.description, r.location, r.phone, r.image_url, 
+                 r.business_hours, r.created_at, r.updated_at, r.status
+        HAVING active_windows > 0
+        ORDER BY active_windows DESC, r.id ASC
+    </select>
+
+    <!-- 更新餐厅信息 -->
+    <update id="updateRestaurant">
+        UPDATE restaurants 
+        SET 
+            name = #{name},
+            description = #{description},
+            location = #{location},
+            phone = #{phone},
+            image_url = #{imageUrl},
+            business_hours = #{businessHours},
+            updated_at = NOW()
+        WHERE id = #{id} AND deleted_at IS NULL
+    </update>
+
+    <!-- 批量查询餐厅基本信息 -->
+    <select id="selectRestaurantsByIds" resultType="java.util.Map">
+        SELECT 
+            <include refid="baseColumns"/>
+        FROM restaurants r
+        WHERE r.id IN 
+        <foreach collection="restaurantIds" item="id" open="(" close=")" separator=",">
+            #{id}
+        </foreach>
+        AND r.deleted_at IS NULL
+        ORDER BY r.id ASC
+    </select>
+
+</mapper> 

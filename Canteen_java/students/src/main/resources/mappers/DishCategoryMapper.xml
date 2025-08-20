@@ -1,0 +1,236 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo02.mapper.DishCategoryMapper">
+
+    <resultMap id="BaseResultMap" type="com.example.demo02.dto.DishCategoryDTO">
+        <id property="id" column="id" />
+        <result property="name" column="name" />
+        <result property="code" column="code" />
+        <result property="description" column="description" />
+        <result property="parentId" column="parent_id" />
+        <result property="level" column="level" />
+        <result property="path" column="path" />
+        <result property="icon" column="icon" />
+        <result property="image" column="image" />
+        <result property="sort" column="sort" />
+        <result property="status" column="status" />
+        <result property="isActive" column="is_active" />
+        <result property="createdAt" column="created_at" />
+        <result property="updatedAt" column="updated_at" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, name, code, description, parent_id, level, path, icon, image,
+        sort, status, is_active, created_at, updated_at
+    </sql>
+
+    <!-- 获取所有分类 -->
+    <select id="getAllCategories" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM dish_categories
+        WHERE deleted_at IS NULL
+        ORDER BY sort ASC, level ASC
+    </select>
+
+    <!-- 获取根分类 -->
+    <select id="getRootCategories" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM dish_categories
+        WHERE parent_id IS NULL AND deleted_at IS NULL
+        ORDER BY sort ASC
+    </select>
+
+    <!-- 获取子分类 -->
+    <select id="getSubCategories" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM dish_categories
+        WHERE parent_id = #{parentId} AND deleted_at IS NULL
+        ORDER BY sort ASC
+    </select>
+
+    <!-- 获取分类详情 -->
+    <select id="getCategoryWithDetails" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM dish_categories
+        WHERE id = #{categoryId} AND deleted_at IS NULL
+    </select>
+
+    <!-- 获取分类树（递归查询） -->
+    <select id="getCategoryTree" resultMap="BaseResultMap">
+        WITH RECURSIVE category_tree AS (
+            SELECT <include refid="Base_Column_List" />
+            FROM dish_categories
+            WHERE parent_id IS NULL AND deleted_at IS NULL
+            UNION ALL
+            SELECT dc.<include refid="Base_Column_List" />
+            FROM dish_categories dc
+            INNER JOIN category_tree ct ON dc.parent_id = ct.id
+            WHERE dc.deleted_at IS NULL
+        )
+        SELECT * FROM category_tree ORDER BY level ASC, sort ASC
+    </select>
+
+    <!-- 获取分类路径 -->
+    <select id="getCategoryPath" resultMap="BaseResultMap">
+        WITH RECURSIVE category_path AS (
+            SELECT <include refid="Base_Column_List" />
+            FROM dish_categories
+            WHERE id = #{categoryId} AND deleted_at IS NULL
+            UNION ALL
+            SELECT dc.<include refid="Base_Column_List" />
+            FROM dish_categories dc
+            INNER JOIN category_path cp ON dc.id = cp.parent_id
+            WHERE dc.deleted_at IS NULL
+        )
+        SELECT * FROM category_path ORDER BY level ASC
+    </select>
+
+    <!-- 获取分类深度 -->
+    <select id="getCategoryDepth" resultType="java.lang.Integer">
+        SELECT level
+        FROM dish_categories
+        WHERE id = #{categoryId}
+    </select>
+
+    <!-- 根据深度获取分类 -->
+    <select id="getCategoriesByDepth" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM dish_categories
+        WHERE level = #{depth} AND deleted_at IS NULL
+        ORDER BY sort ASC
+    </select>
+
+    <!-- 统计子分类数量 -->
+    <select id="countSubCategories" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM dish_categories
+        WHERE parent_id = #{categoryId} AND deleted_at IS NULL
+    </select>
+
+    <!-- 根据父级统计分类数量 -->
+    <select id="countCategoriesByParent" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM dish_categories
+        WHERE parent_id = #{parentId} AND deleted_at IS NULL
+    </select>
+
+    <!-- 搜索分类 -->
+    <select id="searchCategories" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM dish_categories
+        WHERE (name LIKE CONCAT('%', #{keyword}, '%') 
+               OR description LIKE CONCAT('%', #{keyword}, '%'))
+        AND deleted_at IS NULL
+        ORDER BY level ASC, sort ASC
+    </select>
+
+    <!-- 获取热门分类 -->
+    <select id="getPopularCategories" resultMap="BaseResultMap">
+        SELECT dc.*, COUNT(d.id) as dish_count
+        FROM dish_categories dc
+        LEFT JOIN dishes d ON dc.id = d.category_id AND d.deleted_at IS NULL
+        WHERE dc.deleted_at IS NULL
+        GROUP BY dc.id
+        ORDER BY dish_count DESC, dc.sort ASC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 获取分类统计信息 -->
+    <select id="getCategoryStats" resultType="java.util.Map">
+        SELECT 
+            COUNT(d.id) as dishCount,
+            AVG(d.rating) as avgRating,
+            SUM(d.sales_count) as totalSales
+        FROM dishes d
+        WHERE d.category_id = #{categoryId} AND d.deleted_at IS NULL
+    </select>
+
+    <!-- 检查分类是否激活 -->
+    <select id="isCategoryActive" resultType="java.lang.Boolean">
+        SELECT is_active
+        FROM dish_categories
+        WHERE id = #{categoryId}
+    </select>
+
+    <!-- 获取激活的分类 -->
+    <select id="getActiveCategories" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM dish_categories
+        WHERE is_active = 1 AND deleted_at IS NULL
+        ORDER BY sort ASC
+    </select>
+
+    <!-- 根据窗口获取分类 -->
+    <select id="getCategoriesByWindow" resultMap="BaseResultMap">
+        SELECT DISTINCT dc.*
+        FROM dish_categories dc
+        INNER JOIN dishes d ON dc.id = d.category_id
+        WHERE d.main_window_id = #{windowId}
+        AND dc.deleted_at IS NULL AND d.deleted_at IS NULL
+        ORDER BY dc.sort ASC
+    </select>
+
+    <!-- 根据食堂获取分类 -->
+    <select id="getCategoriesByCanteen" resultMap="BaseResultMap">
+        SELECT DISTINCT dc.*
+        FROM dish_categories dc
+        INNER JOIN dishes d ON dc.id = d.category_id
+        WHERE d.canteen_id = #{canteenId}
+        AND dc.deleted_at IS NULL AND d.deleted_at IS NULL
+        ORDER BY dc.sort ASC
+    </select>
+
+    <!-- 统计分类下的菜品数量 -->
+    <select id="getDishCountByCategory" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM dishes
+        WHERE category_id = #{categoryId} AND deleted_at IS NULL
+    </select>
+
+    <!-- 统计分类下的活跃菜品数量 -->
+    <select id="getActiveDishCountByCategory" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM dishes
+        WHERE category_id = #{categoryId} 
+        AND status = 'available' 
+        AND deleted_at IS NULL
+    </select>
+
+    <!-- 获取有活跃菜品的分类 -->
+    <select id="getCategoriesWithActiveDishes" resultMap="BaseResultMap">
+        SELECT DISTINCT dc.*
+        FROM dish_categories dc
+        INNER JOIN dishes d ON dc.id = d.category_id
+        WHERE d.status = 'available'
+        AND dc.deleted_at IS NULL AND d.deleted_at IS NULL
+        ORDER BY dc.sort ASC
+    </select>
+
+    <!-- 获取分类及菜品数量统计 -->
+    <select id="selectCategoriesWithDishCount" resultType="com.entity.dish.DishCategories">
+        SELECT 
+            dc.id,
+            dc.name,
+            dc.description,
+            dc.parent_id as parentId,
+            dc.icon,
+            dc.image,
+            dc.sort,
+            dc.status,
+            dc.created_at as createdAt,
+            dc.updated_at as updatedAt,
+            COALESCE(COUNT(d.id), 0) as dishCount
+        FROM dish_categories dc
+        LEFT JOIN dishes d ON dc.id = d.category_id 
+            AND d.deleted_at IS NULL 
+            AND d.status = 'available'
+        WHERE dc.status = 1
+        GROUP BY dc.id, dc.name, dc.description, dc.parent_id, 
+                 dc.icon, dc.image, dc.sort, dc.status, 
+                 dc.created_at, dc.updated_at
+        ORDER BY dc.sort ASC, dc.created_at DESC
+    </select>
+
+</mapper> 

@@ -1,0 +1,179 @@
+﻿spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/canteen_new?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=utf-8&allowPublicKeyRetrieval=true
+    username: root
+    password: 123456
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQL8Dialect
+  # Redis閰嶇疆
+  data:
+    redis:
+      enabled: false
+      host: localhost
+      port: 6379
+      database: 0
+      timeout: 3000
+      lettuce:
+        pool:
+          max-active: 200
+          max-wait: -1
+          max-idle: 10
+          min-idle: 0
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 10MB
+      max-request-size: 50MB
+      file-size-threshold: 2KB
+
+# Jackson鏃堕棿鏍煎紡閰嶇疆
+jackson:
+  date-format: yyyy-MM-dd HH:mm:ss
+  time-zone: GMT+8
+
+# ANSI棰滆壊杈撳嚭
+output:
+  ansi:
+    enabled: ALWAYS
+
+# 鏈嶅姟鍣ㄩ厤缃?
+server:
+  port: 8080
+  servlet:
+    context-path: /student
+
+# 鏃ュ織閰嶇疆
+logging:
+  level:
+    com.example.demo02: DEBUG
+    org.apache.ibatis: DEBUG
+    dev.langchain4j: INFO
+    org.springframework.data.redis: info
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{50} - %msg%n"
+
+# MyBatis-Plus閰嶇疆
+mybatis-plus:
+  # Mapper XML鏂囦欢浣嶇疆
+  mapper-locations: classpath:mappers/*.xml
+  # 瀹炰綋绫诲寘璺緞
+  type-aliases-package: com.example.demo02.dto,com.entity.system,com.entity.canteen,com.entity.dish,com.entity.user
+  configuration:
+    # 寮€鍚┘宄板懡鍚嶈浆鎹?
+    map-underscore-to-camel-case: true
+    # 鏃ュ織瀹炵幇
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    # 寮€鍚疢yBatis浜岀骇缂撳瓨
+    cache-enabled: true
+    # 閰嶇疆榛樿鐨勬墽琛屽櫒
+    default-executor-type: reuse
+    # 閰嶇疆鑾峰彇鏁版嵁搴撹嚜澧炰富閿€?
+    use-generated-keys: true
+  global-config:
+    # 鍏抽棴banner
+    banner: false
+    db-config:
+      # 涓婚敭绫诲瀷
+      id-type: auto
+      # 琛ㄥ悕涓嬪垝绾胯浆鎹?
+      table-underline: true
+
+# Management绔偣閰嶇疆
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+  endpoint:
+    health:
+      show-details: always
+
+# JWT閰嶇疆
+jwt:
+  # 瀵嗛挜 (鑷冲皯32瀛楃锛屾弧瓒?56浣嶈姹?
+  secret: CHANGE_ME
+  # 浠ょ墝杩囨湡鏃堕棿(绉? 24灏忔椂
+  expiration: 86400
+
+# 娉ㄩ噴鎺夌殑Ollama AI妯″瀷閰嶇疆锛堝凡鏀圭敤OpenAI锛?
+# langchain4j:
+#   ollama:
+#     chat-model:
+#       base-url: http://localhost:11434
+#       model-name: deepseek-r1:1.5b
+#       temperature: 0.3
+#       timeout: PT180S
+#       max-retries: 2
+#       log-requests: true
+#       log-responses: true
+
+# OpenAI閰嶇疆 - GUET椋熷爞鍔╂墜涓撶敤锛堟€ц兘浼樺寲鐗?- 浣跨敤鏇村揩鐨刢hat妯″瀷锛?
+langchain4j:
+  open-ai:
+    chat-model:
+      base-url: https://api.deepseek.com/v1
+      api-key: sk-fc4e93f910194c57aaf071f894e485bc
+      model-name: deepseek-chat  # 浠巖easoner鍒囨崲鍒版洿蹇殑chat妯″瀷
+      log-requests: true
+      log-responses: true
+      temperature: 0.3
+      timeout: PT90S  # 澧炲姞鍒?0绉掗€傚簲chat妯″瀷
+      max-retries: 1
+      max-tokens: 1500  # 閫傚綋澧炲姞token闄愬埗
+      request-timeout: PT45S  # 澧炲姞璇锋眰瓒呮椂
+
+# 闃块噷浜戠煭淇℃湇鍔￠厤缃?
+aliyun:
+  sms:
+  access-key-id: YOUR_ACCESS_KEY_ID
+  access-key-secret: YOUR_ACCESS_KEY_SECRET
+    endpoint: dysmsapi.aliyuncs.com
+    sign-name: 闃块噷浜戠煭淇℃祴璇?
+    template-code: SMS_154950909
+
+# 閭欢鏈嶅姟閰嶇疆
+email:
+  sender-email: 2380567063@qq.com  # 璇锋浛鎹负鎮ㄧ殑QQ閭
+  auth-code: nhziwrphkbqldhgi         # 鎮ㄦ彁渚涚殑鎺堟潈鐮?
+  smtp-host: smtp.qq.com
+  smtp-port: 465
+  sender-name: GUET鏅烘収椋熷爞
+
+
+minio:
+  endpoint: http://60.205.136.133:9000
+  access-key: CHANGE_ME
+  secret-key: CHANGE_ME
+  bucket-name: guet
+
+# 鑷畾涔変笟鍔￠厤缃?
+business:
+  # 璁㈠崟閰嶇疆
+  order:
+    timeout-minutes: 30
+    max-items: 20
+    # 鏀粯瓒呮椂鏃堕棿锛堝皬鏃讹級- 鏀粯鍚庡闀挎椂闂村唴mobile绔笉鎺ュ崟鍒欒嚜鍔ㄥ彇娑堝苟閫€娆?
+    payment-timeout-hours: 1
+    # 鍙栭瓒呮椂鏃堕棿锛堝皬鏃讹級- 鍒朵綔瀹屾垚鍚庡闀挎椂闂村唴鐢ㄦ埛涓嶇‘璁ゅ彇椁愬垯鑷姩纭
+    pickup-timeout-hours: 2
+  # 搴撳瓨閰嶇疆  
+  inventory:
+    warning-threshold: 10
+    critical-threshold: 0
+  # 鏀粯閰嶇疆
+  payment:
+    timeout-minutes: 15
+
+

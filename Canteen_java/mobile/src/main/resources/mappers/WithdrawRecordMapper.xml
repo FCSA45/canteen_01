@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo03.mapper.WithdrawRecordMapper">
+
+    <!-- 通用查询映射结果 -->
+    <resultMap id="BaseResultMap" type="com.example.demo03.entity.WithdrawRecord">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="withdraw_no" property="withdrawNo"/>
+        <result column="amount" property="amount"/>
+        <result column="fee" property="fee"/>
+        <result column="actual_amount" property="actualAmount"/>
+        <result column="bank_card_id" property="bankCardId"/>
+        <result column="bank_name" property="bankName"/>
+        <result column="bank_account" property="bankAccount"/>
+        <result column="account_name" property="accountName"/>
+        <result column="status" property="status"/>
+        <result column="remark" property="remark"/>
+        <result column="processed_at" property="processedAt"/>
+        <result column="completed_at" property="completedAt"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <!-- 分页查询用户提现记录 -->
+    <select id="pageWithdrawRecords" resultMap="BaseResultMap">
+        SELECT *
+        FROM withdraw_records
+        WHERE user_id = #{userId}
+        <if test="query.status != null and query.status != ''">
+            AND status = #{query.status}
+        </if>
+        <if test="query.beginDate != null">
+            AND DATE(created_at) &gt;= #{query.beginDate}
+        </if>
+        <if test="query.endDate != null">
+            AND DATE(created_at) &lt;= #{query.endDate}
+        </if>
+        ORDER BY created_at DESC
+    </select>
+</mapper> 

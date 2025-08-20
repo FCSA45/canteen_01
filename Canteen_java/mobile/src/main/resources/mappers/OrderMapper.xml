@@ -1,0 +1,617 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo03.mapper.OrderMapper">
+    
+    <!-- 基础结果映射 -->
+    <resultMap id="BaseResultMap" type="com.example.demo03.entity.Order">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="order_no" property="orderNo" jdbcType="VARCHAR"/>
+        <result column="user_id" property="userId" jdbcType="BIGINT"/>
+        <result column="user_type" property="userType" jdbcType="VARCHAR"/>
+        <result column="window_id" property="windowId" jdbcType="BIGINT"/>
+        <result column="restaurant_id" property="restaurantId" jdbcType="BIGINT"/>
+        <result column="status" property="status" jdbcType="VARCHAR"/>
+        <result column="payment_status" property="paymentStatus" jdbcType="VARCHAR"/>
+        <result column="total_amount" property="totalAmount" jdbcType="DECIMAL"/>
+        <result column="actual_amount" property="actualAmount" jdbcType="DECIMAL"/>
+        <result column="discount_amount" property="discountAmount" jdbcType="DECIMAL"/>
+        <result column="meal_type" property="mealType" jdbcType="VARCHAR"/>
+        <result column="meal_time" property="mealTime" jdbcType="VARCHAR"/>
+        <result column="pickup_time" property="pickupTime" jdbcType="TIMESTAMP"/>
+        <result column="queue_number" property="queueNumber" jdbcType="VARCHAR"/>
+        <result column="pickup_code" property="pickupCode" jdbcType="VARCHAR"/>
+        <result column="estimated_time" property="estimatedTime" jdbcType="INTEGER"/>
+        <result column="remark" property="remark" jdbcType="VARCHAR"/>
+        <result column="payment_method" property="paymentMethod" jdbcType="VARCHAR"/>
+        <result column="transaction_id" property="transactionId" jdbcType="VARCHAR"/>
+        <result column="created_at" property="createdAt" jdbcType="TIMESTAMP"/>
+        <result column="updated_at" property="updatedAt" jdbcType="TIMESTAMP"/>
+        <result column="paid_at" property="paidAt" jdbcType="TIMESTAMP"/>
+        <result column="ready_at" property="readyAt" jdbcType="TIMESTAMP"/>
+        <result column="completed_at" property="completedAt" jdbcType="TIMESTAMP"/>
+        <result column="cancelled_at" property="cancelledAt" jdbcType="TIMESTAMP"/>
+        <result column="deleted_at" property="deletedAt" jdbcType="TIMESTAMP"/>
+    </resultMap>
+    
+    <!-- 基础列映射 -->
+    <sql id="Base_Column_List">
+        id, order_no, user_id, user_type, window_id, restaurant_id, status, payment_status,
+        total_amount, actual_amount, discount_amount, meal_type, meal_time, pickup_time,
+        queue_number, pickup_code, estimated_time, remark, payment_method, transaction_id,
+        created_at, updated_at, paid_at, ready_at, completed_at, cancelled_at, deleted_at
+    </sql>
+    
+    <!-- 分页查询订单列表（带关联信息） -->
+    <select id="selectOrderPageWithDetails" resultType="java.util.Map">
+        SELECT o.*, 
+               r.name as restaurant_name, 
+               w.name as window_name,
+               w.position as window_location,
+               cu.real_name as customer_name,
+               cu.nickname as customer_nickname,
+               cu.student_id as customer_student_id,
+               cu.user_type as customer_type
+        FROM orders o
+        LEFT JOIN windows w ON o.window_id = w.id
+        LEFT JOIN restaurants r ON o.restaurant_id = r.id
+        LEFT JOIN campus_users cu ON o.user_id = cu.id AND cu.deleted_at IS NULL
+        WHERE o.deleted_at IS NULL
+        <if test="status != null and status != ''">
+            AND o.status = #{status}
+        </if>
+        <if test="paymentStatus != null and paymentStatus != ''">
+            AND o.payment_status = #{paymentStatus}
+        </if>
+        <if test="restaurantId != null">
+            AND o.restaurant_id = #{restaurantId}
+        </if>
+        <if test="windowId != null">
+            AND o.window_id = #{windowId}
+        </if>
+        <if test="userId != null">
+            AND o.user_id = #{userId}
+        </if>
+        <if test="mealType != null and mealType != ''">
+            AND o.meal_type = #{mealType}
+        </if>
+        <if test="paymentMethod != null and paymentMethod != ''">
+            AND o.payment_method = #{paymentMethod}
+        </if>
+        <if test="startDate != null and startDate != ''">
+            AND DATE(o.created_at) &gt;= #{startDate}
+        </if>
+        <if test="endDate != null and endDate != ''">
+            AND DATE(o.created_at) &lt;= #{endDate}
+        </if>
+        <if test="amountMin != null">
+            AND o.total_amount &gt;= #{amountMin}
+        </if>
+        <if test="amountMax != null">
+            AND o.total_amount &lt;= #{amountMax}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (o.order_no LIKE CONCAT('%', #{keyword}, '%') 
+                 OR w.name LIKE CONCAT('%', #{keyword}, '%')
+                 OR r.name LIKE CONCAT('%', #{keyword}, '%')
+                 OR cu.real_name LIKE CONCAT('%', #{keyword}, '%')
+                 OR cu.student_id LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY o.created_at DESC
+    </select>
+    
+    <!-- 获取订单详情（包含关联数据） -->
+    <select id="selectOrderDetailById" resultType="java.util.Map">
+        SELECT o.*, 
+               r.name as restaurant_name, 
+               r.phone as restaurant_phone,
+               r.location as restaurant_address,
+               w.name as window_name,
+               w.position as window_location,
+               w.contact_phone as window_phone,
+               cu.real_name as customer_name,
+               cu.nickname as customer_nickname,
+               cu.student_id as customer_student_id,
+               cu.phone as customer_phone,
+               cu.user_type as customer_type
+        FROM orders o
+        LEFT JOIN windows w ON o.window_id = w.id
+        LEFT JOIN restaurants r ON o.restaurant_id = r.id
+        LEFT JOIN campus_users cu ON o.user_id = cu.id AND cu.deleted_at IS NULL
+        WHERE o.id = #{orderId} AND o.deleted_at IS NULL
+    </select>
+    
+    <!-- 获取订单项详情 -->
+    <select id="selectOrderItems" resultType="java.util.Map">
+        SELECT oi.*, 
+               d.name as dish_name, 
+               d.image as dish_image,
+               d.description as dish_description
+        FROM order_items oi
+        LEFT JOIN dishes d ON oi.dish_id = d.id
+        WHERE oi.order_id = #{orderId}
+        ORDER BY oi.id ASC
+    </select>
+    
+    <!-- 批量更新订单状态 -->
+    <update id="batchUpdateStatus">
+        UPDATE orders 
+        SET status = #{status}, 
+            updated_at = #{updateTime}
+        WHERE id IN
+        <foreach collection="orderIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        AND deleted_at IS NULL
+    </update>
+    
+    <!-- 获取仪表盘统计数据 -->
+    <select id="getDashboardStats" resultType="java.util.Map">
+        SELECT
+            COUNT(CASE WHEN DATE(created_at) = CURDATE() THEN 1 END) as today_orders,
+            COALESCE(SUM(CASE WHEN DATE(created_at) = CURDATE() THEN total_amount END), 0) as today_amount,
+            COUNT(CASE WHEN status = 'pending_payment' THEN 1 END) as pending_orders,
+            COUNT(CASE WHEN status = 'paid' THEN 1 END) as paid_orders,
+            COUNT(CASE WHEN status = 'preparing' THEN 1 END) as preparing_orders,
+            COUNT(CASE WHEN status = 'ready' THEN 1 END) as ready_orders,
+            COUNT(CASE WHEN status = 'completed' THEN 1 END) as completed_orders,
+            COUNT(CASE WHEN status = 'cancelled' THEN 1 END) as cancelled_orders,
+            COUNT(CASE WHEN status = 'refunded' THEN 1 END) as refunded_orders,
+            COALESCE(AVG(total_amount), 0) as avg_order_amount,
+            COUNT(*) as total_orders,
+            COALESCE(SUM(total_amount), 0) as total_amount
+        FROM orders
+        WHERE created_at &gt;= DATE_SUB(NOW(), INTERVAL 30 DAY)
+          AND deleted_at IS NULL
+        <if test="restaurantId != null">
+            AND restaurant_id = #{restaurantId}
+        </if>
+    </select>
+    
+    <!-- 获取营业额趋势数据 -->
+    <select id="getRevenueTrend" resultType="java.util.Map">
+        SELECT 
+            DATE(created_at) as date,
+            COUNT(*) as order_count,
+            COALESCE(SUM(total_amount), 0) as revenue,
+            COALESCE(AVG(total_amount), 0) as avg_amount
+        FROM orders
+        WHERE created_at &gt;= DATE_SUB(CURDATE(), INTERVAL #{days} DAY)
+          AND status IN ('completed', 'ready', 'paid')
+          AND deleted_at IS NULL
+        <if test="restaurantId != null">
+            AND restaurant_id = #{restaurantId}
+        </if>
+        GROUP BY DATE(created_at)
+        ORDER BY date ASC
+    </select>
+    
+    <!-- 获取订单趋势数据 -->
+    <select id="getOrderTrends" resultType="java.util.Map">
+        <choose>
+            <when test="period == 'day'">
+                SELECT 
+                    HOUR(created_at) as period,
+                    COUNT(*) as order_count,
+                    COALESCE(SUM(total_amount), 0) as revenue
+                FROM orders
+                WHERE DATE(created_at) = CURDATE()
+                  AND deleted_at IS NULL
+                <if test="restaurantId != null">
+                    AND restaurant_id = #{restaurantId}
+                </if>
+                GROUP BY HOUR(created_at)
+                ORDER BY period ASC
+            </when>
+            <when test="period == 'week'">
+                SELECT 
+                    DATE(created_at) as period,
+                    COUNT(*) as order_count,
+                    COALESCE(SUM(total_amount), 0) as revenue
+                FROM orders
+                WHERE created_at &gt;= DATE_SUB(CURDATE(), INTERVAL 7 DAY)
+                  AND deleted_at IS NULL
+                <if test="restaurantId != null">
+                    AND restaurant_id = #{restaurantId}
+                </if>
+                GROUP BY DATE(created_at)
+                ORDER BY period ASC
+            </when>
+            <otherwise>
+                SELECT 
+                    DATE(created_at) as period,
+                    COUNT(*) as order_count,
+                    COALESCE(SUM(total_amount), 0) as revenue
+                FROM orders
+                WHERE created_at &gt;= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
+                  AND deleted_at IS NULL
+                <if test="restaurantId != null">
+                    AND restaurant_id = #{restaurantId}
+                </if>
+                <if test="dateStart != null and dateStart != ''">
+                    AND DATE(created_at) &gt;= #{dateStart}
+                </if>
+                <if test="dateEnd != null and dateEnd != ''">
+                    AND DATE(created_at) &lt;= #{dateEnd}
+                </if>
+                GROUP BY DATE(created_at)
+                ORDER BY period ASC
+            </otherwise>
+        </choose>
+    </select>
+    
+    <!-- 获取热门菜品排行 -->
+    <select id="getHotDishes" resultType="java.util.Map">
+        SELECT 
+            oi.dish_id,
+            oi.dish_name,
+            oi.dish_image,
+            SUM(oi.quantity) as total_quantity,
+            COUNT(DISTINCT oi.order_id) as order_count,
+            COALESCE(SUM(oi.total_amount), 0) as total_amount,
+            COALESCE(AVG(oi.price), 0) as avg_price
+        FROM order_items oi
+        INNER JOIN orders o ON oi.order_id = o.id
+        WHERE o.status IN ('completed', 'ready', 'paid')
+          AND o.deleted_at IS NULL
+        <if test="restaurantId != null">
+            AND o.restaurant_id = #{restaurantId}
+        </if>
+        <if test="dateStart != null and dateStart != ''">
+            AND DATE(o.created_at) &gt;= #{dateStart}
+        </if>
+        <if test="dateEnd != null and dateEnd != ''">
+            AND DATE(o.created_at) &lt;= #{dateEnd}
+        </if>
+        GROUP BY oi.dish_id, oi.dish_name, oi.dish_image
+        ORDER BY total_quantity DESC
+        LIMIT #{limit}
+    </select>
+    
+    <!-- 获取分时段订单统计 -->
+    <select id="getHourlyStats" resultType="java.util.Map">
+        SELECT
+            HOUR(created_at) as hour,
+            COUNT(*) as order_count,
+            COALESCE(SUM(total_amount), 0) as revenue,
+            COALESCE(AVG(total_amount), 0) as avg_amount
+        FROM orders
+        WHERE status IN ('completed', 'ready', 'paid', 'preparing')
+          AND deleted_at IS NULL
+        <if test="date != null and date != ''">
+            AND DATE(created_at) = #{date}
+        </if>
+        <if test="date == null">
+            AND DATE(created_at) = CURDATE()
+        </if>
+        <if test="restaurantId != null">
+            AND restaurant_id = #{restaurantId}
+        </if>
+        <if test="windowId != null">
+            AND window_id = #{windowId}
+        </if>
+        GROUP BY HOUR(created_at)
+        ORDER BY hour ASC
+    </select>
+    
+    <!-- 获取订单统计数据 -->
+    <select id="getOrderStatistics" resultType="java.util.Map">
+        SELECT
+            COUNT(*) as total_orders,
+            COUNT(CASE WHEN status = 'completed' THEN 1 END) as completed_orders,
+            COUNT(CASE WHEN status = 'cancelled' THEN 1 END) as cancelled_orders,
+            COUNT(CASE WHEN status = 'refunded' THEN 1 END) as refunded_orders,
+            COALESCE(SUM(total_amount), 0) as total_revenue,
+            COALESCE(AVG(total_amount), 0) as avg_order_amount,
+            COALESCE(MAX(total_amount), 0) as max_order_amount,
+            COALESCE(MIN(total_amount), 0) as min_order_amount,
+            COUNT(DISTINCT user_id) as unique_customers,
+            COALESCE(SUM(CASE WHEN status = 'completed' THEN total_amount END), 0) as completed_revenue,
+            ROUND((COUNT(CASE WHEN status = 'completed' THEN 1 END) * 100.0 / COUNT(*)), 2) as completion_rate
+        FROM orders
+        WHERE deleted_at IS NULL
+        <if test="dateStart != null and dateStart != ''">
+            AND DATE(created_at) &gt;= #{dateStart}
+        </if>
+        <if test="dateEnd != null and dateEnd != ''">
+            AND DATE(created_at) &lt;= #{dateEnd}
+        </if>
+        <if test="restaurantId != null">
+            AND restaurant_id = #{restaurantId}
+        </if>
+        <if test="windowId != null">
+            AND window_id = #{windowId}
+        </if>
+    </select>
+    
+    <!-- 获取订单备注列表 -->
+    <select id="getOrderNotes" resultType="java.util.Map">
+        SELECT
+            '系统备注' as type,
+            remark as note,
+            updated_at as created_at,
+            '系统' as operator
+        FROM orders
+        WHERE id = #{orderId} 
+          AND remark IS NOT NULL 
+          AND remark != ''
+          AND deleted_at IS NULL
+        ORDER BY updated_at DESC
+    </select>
+    
+    <!-- 根据窗口ID和状态查询订单列表 -->
+    <select id="selectByWindowIdAndStatus" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM orders
+        WHERE window_id = #{windowId} 
+          AND status = #{status} 
+          AND deleted_at IS NULL
+        ORDER BY created_at ASC
+    </select>
+    
+    <!-- 根据窗口ID和状态列表查询订单 -->
+    <select id="selectByWindowIdAndStatusList" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM orders
+        WHERE window_id = #{windowId} 
+          AND status IN
+          <foreach item="status" collection="statusList" open="(" separator="," close=")">
+              #{status}
+          </foreach>
+          AND deleted_at IS NULL
+        ORDER BY created_at ASC
+    </select>
+    
+    <!-- 更新订单状态 -->
+    <update id="updateOrderStatus">
+        UPDATE orders 
+        SET status = #{status}, 
+            updated_at = #{updatedAt}
+            <if test="status == 'ready'">
+                , completed_at = #{updatedAt}
+            </if>
+            <if test="status == 'cancelled'">
+                , cancelled_at = #{updatedAt}
+            </if>
+        WHERE id = #{orderId}
+    </update>
+    
+    <!-- 获取窗口今日订单统计 -->
+    <select id="getTodayOrderStats" resultType="java.util.Map">
+        SELECT 
+            COUNT(*) as orderCount,
+            COALESCE(SUM(actual_amount), 0) as revenue,
+            COALESCE(AVG(TIMESTAMPDIFF(MINUTE, created_at, completed_at)), 0) as avgTime
+        FROM orders
+        WHERE window_id = #{windowId}
+          AND created_at BETWEEN #{startTime} AND #{endTime}
+          AND status IN ('ready', 'completed')
+          AND deleted_at IS NULL
+    </select>
+    
+    <!-- 获取窗口订单状态统计 -->
+    <select id="getOrderStatusStats" resultType="java.util.Map">
+        SELECT 
+            status,
+            COUNT(*) as count
+        FROM orders
+        WHERE window_id = #{windowId}
+          AND DATE(created_at) = CURDATE()
+          AND deleted_at IS NULL
+        GROUP BY status
+        ORDER BY 
+            CASE status
+                WHEN 'paid' THEN 1
+                WHEN 'preparing' THEN 2
+                WHEN 'ready' THEN 3
+                WHEN 'completed' THEN 4
+                WHEN 'cancelled' THEN 5
+                ELSE 6
+            END
+    </select>
+    
+    <!-- ==================== 新增搜索和监听功能 ==================== -->
+    
+    <!-- 高级搜索订单 -->
+    <select id="advancedSearchOrders" resultType="java.util.Map">
+        SELECT o.*, 
+               r.name as restaurant_name, 
+               w.name as window_name,
+               w.position as window_location,
+               u.username as user_name,
+               u.phone as user_phone
+        FROM orders o
+        LEFT JOIN windows w ON o.window_id = w.id
+        LEFT JOIN restaurants r ON o.restaurant_id = r.id
+        LEFT JOIN campus_users u ON o.user_id = u.id
+        WHERE o.deleted_at IS NULL
+        <if test="keyword != null and keyword != ''">
+            AND (
+                o.order_no LIKE CONCAT('%', #{keyword}, '%') 
+                OR w.name LIKE CONCAT('%', #{keyword}, '%')
+                OR r.name LIKE CONCAT('%', #{keyword}, '%')
+                OR u.username LIKE CONCAT('%', #{keyword}, '%')
+                OR u.phone LIKE CONCAT('%', #{keyword}, '%')
+            )
+        </if>
+        <if test="filterType != null and filterType != '' and filterValue != null and filterValue != ''">
+            <choose>
+                <when test="filterType == 'status'">
+                    AND o.status = #{filterValue}
+                </when>
+                <when test="filterType == 'payment_status'">
+                    AND o.payment_status = #{filterValue}
+                </when>
+                <when test="filterType == 'meal_type'">
+                    AND o.meal_type = #{filterValue}
+                </when>
+                <when test="filterType == 'payment_method'">
+                    AND o.payment_method = #{filterValue}
+                </when>
+                <when test="filterType == 'window'">
+                    AND o.window_id = #{filterValue}
+                </when>
+                <when test="filterType == 'restaurant'">
+                    AND o.restaurant_id = #{filterValue}
+                </when>
+            </choose>
+        </if>
+        <if test="windowId != null">
+            AND o.window_id = #{windowId}
+        </if>
+        <if test="dateStart != null and dateStart != ''">
+            AND DATE(o.created_at) &gt;= #{dateStart}
+        </if>
+        <if test="dateEnd != null and dateEnd != ''">
+            AND DATE(o.created_at) &lt;= #{dateEnd}
+        </if>
+        <if test="priceMin != null">
+            AND o.total_amount &gt;= #{priceMin}
+        </if>
+        <if test="priceMax != null">
+            AND o.total_amount &lt;= #{priceMax}
+        </if>
+        ORDER BY 
+        <choose>
+            <when test="sortBy != null and sortBy == 'amount'">
+                o.total_amount DESC, o.created_at DESC
+            </when>
+            <when test="sortBy != null and sortBy == 'time'">
+                o.created_at DESC
+            </when>
+            <when test="sortBy != null and sortBy == 'status'">
+                o.status ASC, o.created_at DESC
+            </when>
+            <otherwise>
+                o.created_at DESC
+            </otherwise>
+        </choose>
+    </select>
+    
+    <!-- 获取实时订单状态变更 -->
+    <select id="getOrderStatusChanges" resultType="java.util.Map">
+        SELECT o.id, o.order_no, o.status, o.window_id, o.restaurant_id, o.updated_at,
+               w.name as window_name,
+               r.name as restaurant_name
+        FROM orders o
+        LEFT JOIN windows w ON o.window_id = w.id
+        LEFT JOIN restaurants r ON o.restaurant_id = r.id
+        WHERE o.updated_at > #{lastUpdateTime}
+          AND o.deleted_at IS NULL
+        <if test="windowId != null">
+            AND o.window_id = #{windowId}
+        </if>
+        <if test="restaurantId != null">
+            AND o.restaurant_id = #{restaurantId}
+        </if>
+        ORDER BY o.updated_at DESC
+    </select>
+    
+    <!-- 获取新订单（用于实时监听） -->
+    <select id="getNewOrders" resultType="java.util.Map">
+        SELECT o.*, 
+               r.name as restaurant_name, 
+               w.name as window_name,
+               w.position as window_location,
+               u.username as user_name,
+               u.phone as user_phone
+        FROM orders o
+        LEFT JOIN windows w ON o.window_id = w.id
+        LEFT JOIN restaurants r ON o.restaurant_id = r.id
+        LEFT JOIN campus_users u ON o.user_id = u.id
+        WHERE o.created_at > #{lastCheckTime}
+          AND o.deleted_at IS NULL
+        <if test="windowId != null">
+            AND o.window_id = #{windowId}
+        </if>
+        <if test="restaurantId != null">
+            AND o.restaurant_id = #{restaurantId}
+        </if>
+        ORDER BY o.created_at DESC
+    </select>
+    
+    <!-- 更新订单状态并记录时间 -->
+    <update id="updateOrderStatusWithTime">
+        UPDATE orders 
+        SET status = #{status}, 
+            updated_at = NOW()
+            <choose>
+                <when test="status == 'paid'">
+                    ,paid_at = NOW()
+                </when>
+                <when test="status == 'completed'">
+                    ,completed_at = NOW()
+                </when>
+                <when test="status == 'cancelled'">
+                    ,cancelled_at = NOW()
+                </when>
+                <when test="status == 'preparing'">
+                    <!-- preparing状态只更新updated_at，已在上面设置 -->
+                </when>
+                <when test="status == 'ready'">
+                    ,ready_at = NOW()
+                </when>
+            </choose>
+            <if test="remark != null">
+                ,remark = #{remark}
+            </if>
+            <if test="estimatedTime != null">
+                ,estimated_time = #{estimatedTime}
+            </if>
+        WHERE id = #{orderId} AND deleted_at IS NULL
+    </update>
+    
+    <!-- 搜索建议（用于搜索自动补全） -->
+    <select id="getSearchSuggestions" resultType="java.lang.String">
+        SELECT DISTINCT
+        <choose>
+            <when test="type == 'order_no'">
+                o.order_no
+            </when>
+            <when test="type == 'window'">
+                w.name
+            </when>
+            <when test="type == 'restaurant'">
+                r.name
+            </when>
+            <when test="type == 'user'">
+                u.username
+            </when>
+        </choose>
+        FROM orders o
+        LEFT JOIN windows w ON o.window_id = w.id
+        LEFT JOIN restaurants r ON o.restaurant_id = r.id
+        LEFT JOIN campus_users u ON o.user_id = u.id
+        WHERE o.deleted_at IS NULL
+        <choose>
+            <when test="type == 'order_no'">
+                AND o.order_no LIKE CONCAT('%', #{keyword}, '%')
+            </when>
+            <when test="type == 'window'">
+                AND w.name LIKE CONCAT('%', #{keyword}, '%')
+            </when>
+            <when test="type == 'restaurant'">
+                AND r.name LIKE CONCAT('%', #{keyword}, '%')
+            </when>
+            <when test="type == 'user'">
+                AND u.username LIKE CONCAT('%', #{keyword}, '%')
+            </when>
+        </choose>
+        ORDER BY 
+        <choose>
+            <when test="type == 'order_no'">
+                o.order_no
+            </when>
+            <when test="type == 'window'">
+                w.name
+            </when>
+            <when test="type == 'restaurant'">
+                r.name
+            </when>
+            <when test="type == 'user'">
+                u.username
+            </when>
+        </choose>
+        LIMIT 10
+    </select>
+    
+</mapper> 

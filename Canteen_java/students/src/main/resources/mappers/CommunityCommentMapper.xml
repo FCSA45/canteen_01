@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo02.mapper.CommunityCommentMapper">
+
+    <!-- Result Map -->
+    <resultMap id="BaseResultMap" type="com.entity.community.CommunityComment">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="post_id" property="postId" jdbcType="BIGINT"/>
+        <result column="user_id" property="userId" jdbcType="BIGINT"/>
+        <result column="parent_id" property="parentId" jdbcType="BIGINT"/>
+        <result column="content" property="content" jdbcType="LONGVARCHAR"/>
+        <result column="like_count" property="likeCount" jdbcType="INTEGER"/>
+        <result column="status" property="status" jdbcType="VARCHAR"/>
+        <result column="created_at" property="createdAt" jdbcType="TIMESTAMP"/>
+        <result column="updated_at" property="updatedAt" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- Base Columns -->
+    <sql id="Base_Column_List">
+        id, post_id, user_id, parent_id, content, like_count, status, created_at, updated_at
+    </sql>
+
+    <!-- 根据帖子ID分页获取评论列表 -->
+    <select id="selectCommentsByPostId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM community_comments
+        WHERE post_id = #{postId} AND status != 'deleted'
+        ORDER BY created_at ASC
+    </select>
+
+    <!-- 获取评论的树形结构 -->
+    <select id="selectCommentTree" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM community_comments
+        WHERE post_id = #{postId} AND status != 'deleted'
+        ORDER BY parent_id ASC, created_at ASC
+    </select>
+
+    <!-- Select comments by post -->
+    <select id="selectByPost" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM community_comments
+        WHERE post_id = #{postId} AND status = 'normal'
+        ORDER BY created_at ASC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <!-- Select root comments by post -->
+    <select id="selectRootCommentsByPost" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM community_comments
+        WHERE post_id = #{postId} AND parent_id IS NULL AND status = 'normal'
+        ORDER BY created_at ASC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <!-- Select child comments -->
+    <select id="selectChildComments" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM community_comments
+        WHERE parent_id = #{parentId} AND status = 'normal'
+        ORDER BY created_at ASC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <!-- Select comments by user -->
+    <select id="selectByUser" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM community_comments
+        WHERE user_id = #{userId} AND status = 'normal'
+        ORDER BY created_at DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <!-- Select comment by ID -->
+    <select id="selectById" parameterType="java.lang.Long" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM community_comments
+        WHERE id = #{id}
+    </select>
+
+    <!-- Insert comment -->
+    <insert id="insert" parameterType="com.entity.community.CommunityComment" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO community_comments (post_id, user_id, parent_id, content, like_count, status, created_at, updated_at)
+        VALUES (#{postId}, #{userId}, #{parentId}, #{content}, #{likeCount}, #{status}, NOW(), NOW())
+    </insert>
+
+    <!-- Update comment -->
+    <update id="updateById" parameterType="com.entity.community.CommunityComment">
+        UPDATE community_comments
+        SET content = #{content},
+            status = #{status},
+            updated_at = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <!-- Update like count -->
+    <update id="updateLikeCount" parameterType="java.lang.Long">
+        UPDATE community_comments
+        SET like_count = (
+            SELECT COUNT(*) FROM community_like
+            WHERE comment_id = #{commentId} AND is_active = true
+        )
+        WHERE id = #{commentId}
+    </update>
+
+    <!-- Delete comment -->
+    <delete id="deleteById" parameterType="java.lang.Long">
+        DELETE FROM community_comments WHERE id = #{id}
+    </delete>
+
+    <!-- Count comments by post -->
+    <select id="countByPost" parameterType="java.lang.Long" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM community_comments
+        WHERE post_id = #{postId} AND status = 'normal'
+    </select>
+
+    <!-- Count root comments by post -->
+    <select id="countRootCommentsByPost" parameterType="java.lang.Long" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM community_comments
+        WHERE post_id = #{postId} AND parent_id IS NULL AND status = 'normal'
+    </select>
+
+    <!-- Count child comments -->
+    <select id="countChildComments" parameterType="java.lang.Long" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM community_comments
+        WHERE parent_id = #{parentId} AND status = 'normal'
+    </select>
+
+    <!-- Count comments by user -->
+    <select id="countByUser" parameterType="java.lang.Long" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM community_comments
+        WHERE user_id = #{userId} AND status = 'normal'
+    </select>
+
+</mapper>

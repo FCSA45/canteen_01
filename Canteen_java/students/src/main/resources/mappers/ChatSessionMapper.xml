@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo02.mapper.ChatSessionMapper">
+
+    <!-- 根据用户ID获取活跃的会话列表 -->
+    <select id="findActiveSessionsByUserId" resultType="com.entity.system.ChatSession">
+        SELECT * FROM chat_sessions 
+        WHERE user_id = #{userId} 
+        AND status = 'active' 
+        AND deleted_at IS NULL 
+        ORDER BY last_active_time DESC
+    </select>
+
+    <!-- 根据用户ID和会话ID获取会话 -->
+    <select id="findByUserIdAndSessionId" resultType="com.entity.system.ChatSession">
+        SELECT * FROM chat_sessions 
+        WHERE id = #{sessionId} 
+        AND user_id = #{userId} 
+        AND deleted_at IS NULL
+    </select>
+
+    <!-- 更新会话的最后活跃时间和最后消息 -->
+    <update id="updateLastMessage">
+        UPDATE chat_sessions 
+        SET last_message = #{lastMessage}, 
+            last_active_time = #{lastActiveTime}, 
+            updated_at = NOW() 
+        WHERE id = #{sessionId}
+    </update>
+
+    <!-- 更新会话消息数量 -->
+    <update id="updateMessageCount">
+        UPDATE chat_sessions 
+        SET message_count = message_count + #{increment}, 
+            updated_at = NOW() 
+        WHERE id = #{sessionId}
+    </update>
+
+    <!-- 获取用户最近的会话 -->
+    <select id="findRecentSessionsByUserId" resultType="com.entity.system.ChatSession">
+        SELECT * FROM chat_sessions 
+        WHERE user_id = #{userId} 
+        AND deleted_at IS NULL 
+        ORDER BY last_active_time DESC 
+        LIMIT #{limit}
+    </select>
+
+    <!-- 归档会话 -->
+    <update id="archiveSession">
+        UPDATE chat_sessions 
+        SET status = 'archived', 
+            updated_at = NOW() 
+        WHERE id = #{sessionId} 
+        AND user_id = #{userId}
+    </update>
+
+</mapper> 

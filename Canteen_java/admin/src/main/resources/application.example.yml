@@ -1,0 +1,193 @@
+﻿spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/canteen_new?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=utf-8&allowPublicKeyRetrieval=true
+    username: root
+    password: 123456
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 10MB
+      max-request-size: 50MB
+      file-size-threshold: 2KB
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQL8Dialect
+  # Redis閰嶇疆
+  data:
+    redis:
+      enabled: false
+      host: 60.205.136.133
+      port: 6379
+      password: 123456lcp
+      timeout: 3000
+      lettuce:
+        pool:
+          max-active: 10
+          max-wait: -1
+          max-idle: 10
+          min-idle: 0
+
+# Jackson鏃堕棿鏍煎紡閰嶇疆
+jackson:
+  date-format: yyyy-MM-dd HH:mm:ss
+  time-zone: GMT+8
+  default-property-inclution: non_null
+
+
+
+# MinIO閰嶇疆
+minio:
+  endpoint: http://60.205.136.133:9000
+  access-key: CHANGE_ME
+  secret-key: CHANGE_ME
+  bucket-name: guet
+
+# ANSI棰滆壊杈撳嚭
+output:
+  ansi:
+    enabled: ALWAYS
+
+# 鏈嶅姟鍣ㄩ厤缃?server:
+  port: 8081
+  servlet:
+    context-path: /
+  tomcat:
+    max-file-size: 10MB
+    max-request-size: 50MB
+
+# 鏃ュ織閰嶇疆
+logging:
+  level:
+    com.example.demo01: DEBUG
+    com.example.demo01.service.SmsService: INFO
+    com.example.demo01.controller.AccountController: INFO
+    org.springframework.web: DEBUG
+    org.hibernate: ERROR
+
+# MyBatis-Plus閰嶇疆
+mybatis-plus:
+  # mapper鏂囦欢浣嶇疆
+  mapper-locations: classpath:mapper/*.xml
+  # 瀹炰綋绫诲寘璺緞
+  type-aliases-package: com.example.demo01.pojo
+  configuration:
+    # 寮€鍚┘宄板懡鍚嶈浆鎹?    map-underscore-to-camel-case: true
+    # 鏃ュ織瀹炵幇
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    # 寮€鍚疢yBatis浜岀骇缂撳瓨
+    cache-enabled: true
+    # 閰嶇疆榛樿鐨勬墽琛屽櫒
+    default-executor-type: reuse
+    # 閰嶇疆鑾峰彇鏁版嵁搴撹嚜澧炰富閿€?    use-generated-keys: true
+  global-config:
+    # 鍏抽棴banner
+    banner: false
+    db-config:
+      # 涓婚敭绫诲瀷
+      id-type: auto
+      # 琛ㄥ悕涓嬪垝绾胯浆鎹?      table-underline: true
+      # 閫昏緫鍒犻櫎瀛楁鍚?      logic-delete-field: deleted_at
+      # 閫昏緫鍒犻櫎鍊?      logic-delete-value: now()
+      # 閫昏緫鏈垹闄ゅ€?      logic-not-delete-value: null
+
+# Management绔偣閰嶇疆
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+  endpoint:
+    health:
+      show-details: always
+
+# JWT閰嶇疆
+jwt:
+  # 瀵嗛挜 (鑷冲皯32瀛楃锛屾弧瓒?56浣嶈姹?
+  secret: CHANGE_ME
+  # 浠ょ墝杩囨湡鏃堕棿(绉? 24灏忔椂
+  expiration: 86400
+
+# 闃块噷浜戠煭淇℃湇鍔￠厤缃?aliyun:
+  sms:
+  access-key-id: YOUR_ACCESS_KEY_ID
+  access-key-secret: YOUR_ACCESS_KEY_SECRET
+    endpoint: dysmsapi.aliyuncs.com
+    sign-name: 闃块噷浜戠煭淇℃祴璇?    template-code: SMS_154950909
+
+# 閭欢鏈嶅姟閰嶇疆
+email:
+  sender-email: 2380567063@qq.com  # 璇锋浛鎹负鎮ㄧ殑QQ閭
+  auth-code: nhziwrphkbqldhgi         # 鎮ㄦ彁渚涚殑鎺堟潈鐮?  smtp-host: smtp.qq.com
+  smtp-port: 465
+  sender-name: GUET鏅烘収椋熷爞绯荤粺
+
+# Ollama AI妯″瀷閰嶇疆
+langchain4j:
+  ollama:
+    chat-model:
+      base-url: http://localhost:11434
+      model-name: deepseek-r1:1.5b
+      temperature: 0.3
+      timeout: PT180S
+      max-retries: 2
+      log-requests: true
+      log-responses: true
+
+# 娉ㄩ噴鎺夌殑OpenAI閰嶇疆锛堝凡鏀圭敤Ollama锛?# langchain4j:
+#   open-ai:
+#     chat-model:
+#       base-url: https://api.deepseek.com/v1
+#       api-key: sk-fc4e93f910194c57aaf071f894e485bc
+#       model-name: deepseek-reasoner
+#       log-requests: true
+#       log-responses: true
+
+# ========================== Swagger 3 / OpenAPI 3 閰嶇疆 ==========================
+springdoc:
+  # OpenAPI 鏂囨。璺緞閰嶇疆
+  api-docs:
+    path: /v3/api-docs
+    enabled: true
+  
+  # Swagger UI 閰嶇疆
+  swagger-ui:
+    path: /swagger-ui.html
+    enabled: true
+    # 閰嶇疆 API 鍒嗙粍鏄剧ず
+    display-request-duration: true
+    # 閰嶇疆鎿嶄綔鎺掑簭
+    operations-sorter: alpha
+    # 閰嶇疆鏍囩鎺掑簭
+    tags-sorter: alpha
+    # 閰嶇疆 Try it out 鍔熻兘
+    try-it-out-enabled: true
+    # 閰嶇疆杩囨护鍣?    filter: true
+    # 鏄剧ず鎵╁睍淇℃伅
+    show-extensions: true
+    # 鏄剧ず閫氱敤鎵╁睍
+    show-common-extensions: true
+  
+  # 鍖呮壂鎻忛厤缃?  packages-to-scan: com.example.demo01.controller
+  
+  # 璺緞鍖归厤閰嶇疆
+  paths-to-match: 
+    - /admin/**
+  
+  # 鏄惁鏄剧ずSpring Boot Actuator绔偣
+  show-actuator: false
+  
+  # 缂撳瓨閰嶇疆
+  cache:
+    disabled: false
+  
+  # 榛樿鍝嶅簲閰嶇疆
+  default-consumes-media-type: application/json
+  default-produces-media-type: application/json
+
+
+

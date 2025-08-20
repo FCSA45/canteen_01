@@ -1,0 +1,489 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.OrdersMapper">
+
+    <resultMap id="BaseResultMap" type="com.entity.order.Orders">
+            <id property="id" column="id" />
+            <result property="orderNo" column="order_no" />
+            <result property="userId" column="user_id" />
+            <result property="restaurantId" column="restaurant_id" />
+            <result property="windowId" column="window_id" />
+            <result property="type" column="type" />
+            <result property="status" column="status" />
+            <result property="paymentStatus" column="payment_status" />
+            <result property="totalAmount" column="total_amount" />
+            <result property="dishAmount" column="dish_amount" />
+            <result property="deliveryFee" column="delivery_fee" />
+            <result property="discountAmount" column="discount_amount" />
+            <result property="actualAmount" column="actual_amount" />
+            <result property="couponId" column="coupon_id" />
+            <result property="deliveryAddress" column="delivery_address" />
+            <result property="pickupTime" column="pickup_time" />
+            <result property="remark" column="remark" />
+            <result property="queueNumber" column="queue_number" />
+            <result property="estimatedTime" column="estimated_time" />
+            <result property="rating" column="rating" />
+            <result property="reviewContent" column="review_content" />
+            <result property="cancelReason" column="cancel_reason" />
+            <result property="adminHandlerId" column="admin_handler_id" />
+            <result property="adminNote" column="admin_note" />
+            <result property="priority" column="priority" />
+            <result property="refundAmount" column="refund_amount" />
+            <result property="refundReason" column="refund_reason" />
+            <result property="refundTime" column="refund_time" />
+            <result property="adminProcessedAt" column="admin_processed_at" />
+            <result property="paidAt" column="paid_at" />
+            <result property="completedAt" column="completed_at" />
+            <result property="cancelledAt" column="cancelled_at" />
+            <result property="deletedAt" column="deleted_at" />
+            <result property="createdAt" column="created_at" />
+            <result property="updatedAt" column="updated_at" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id,order_no,user_id,restaurant_id,window_id,type,
+        status,payment_status,total_amount,dish_amount,delivery_fee,
+        discount_amount,actual_amount,coupon_id,delivery_address,pickup_time,
+        remark,queue_number,estimated_time,rating,review_content,
+        cancel_reason,admin_handler_id,admin_note,priority,refund_amount,
+        refund_reason,refund_time,admin_processed_at,paid_at,completed_at,
+        cancelled_at,deleted_at,created_at,updated_at
+    </sql>
+
+    <!-- 分页查询订单列表（带条件）-->
+    <select id="selectOrderPageWithDetails" resultType="java.util.Map">
+        SELECT o.*, 
+               o.order_no as order_id,
+               o.queue_number as pickup_code,
+               r.name as canteen_name, 
+               w.name as window_name,
+               rf.level as floor_level
+        FROM orders o
+        LEFT JOIN windows w ON o.window_id = w.id
+        LEFT JOIN restaurant_floors rf ON w.floor_id = rf.id
+        LEFT JOIN restaurants r ON rf.restaurant_id = r.id
+        WHERE 1=1
+        <if test="status != null &amp;&amp; status != ''">
+            AND o.status = #{status}
+        </if>
+        <if test="canteenId != null">
+            AND r.id = #{canteenId}
+        </if>
+        <if test="windowId != null">
+            AND o.window_id = #{windowId}
+        </if>
+        <if test="startDate != null">
+            AND DATE(o.created_at) &gt;= #{startDate}
+        </if>
+        <if test="endDate != null">
+            AND DATE(o.created_at) &lt;= #{endDate}
+        </if>
+        <if test="keyword != null &amp;&amp; keyword != ''">
+            AND (o.order_no LIKE CONCAT('%', #{keyword}, '%') OR o.user_phone LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY o.created_at DESC
+    </select>
+
+    <!-- 获取订单详情（包含关联数据） -->
+    <select id="selectOrderDetailById" resultType="java.util.Map">
+        SELECT o.*, r.name as canteen_name, w.name as window_name, rf.level as floor_level
+        FROM orders o
+        LEFT JOIN windows w ON o.window_id = w.id
+        LEFT JOIN restaurant_floors rf ON w.floor_id = rf.id
+        LEFT JOIN restaurants r ON rf.restaurant_id = r.id
+        WHERE o.id = #{orderId}
+    </select>
+
+    <!-- 获取订单菜品详情 -->
+    <select id="selectOrderItems" resultType="java.util.Map">
+        SELECT oi.*, 
+               oi.dish_name as name,
+               oi.dish_image as image_url,
+               d.name as dish_name, 
+               d.image as dish_image,
+               d.description as dish_description,
+               d.unit as dish_unit
+        FROM order_items oi
+        LEFT JOIN dishes d ON oi.dish_id = d.id
+        WHERE oi.order_id = #{orderId}
+        ORDER BY oi.id ASC
+    </select>
+
+    <!-- 批量更新订单状态 -->
+    <update id="batchUpdateStatus">
+        UPDATE orders SET status = #{status}, updated_at = #{updateTime}
+        WHERE id IN
+        <foreach collection="orderIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <!-- 获取仪表盘统计数据 -->
+    <select id="getDashboardStats" resultType="java.util.Map">
+        SELECT
+        COUNT(CASE WHEN DATE(created_at) = CURDATE() THEN 1 END) as today_orders,
+        COALESCE(SUM(CASE WHEN DATE(created_at) = CURDATE() THEN total_amount END), 0) as today_amount,
+        COUNT(CASE WHEN status = 'pending' THEN 1 END) as pending_orders,
+        COUNT(CASE WHEN status = 'preparing' THEN 1 END) as preparing_orders,
+        COUNT(CASE WHEN status = 'ready' THEN 1 END) as ready_orders,
+        COUNT(CASE WHEN status = 'completed' THEN 1 END) as completed_orders,
+        COUNT(CASE WHEN status = 'cancelled' THEN 1 END) as cancelled_orders,
+        COUNT(CASE WHEN status = 'refunded' THEN 1 END) as refunded_orders
+        FROM orders
+        WHERE created_at &gt;= DATE_SUB(NOW(), INTERVAL 30 DAY)
+    </select>
+
+    <!-- 获取营业额趋势数据 -->
+    <select id="getRevenueTrend" resultType="java.util.Map">
+        SELECT DATE(created_at) as date,
+               COUNT(*) as orders,
+               COALESCE(SUM(total_amount), 0) as revenue
+        FROM orders
+        WHERE created_at &gt;= DATE_SUB(CURDATE(), INTERVAL #{days} DAY)
+          AND status IN ('completed', 'ready')
+        GROUP BY DATE(created_at)
+        ORDER BY DATE(created_at)
+    </select>
+
+    <!-- 获取热销菜品排行 -->
+    <select id="getHotDishes" resultType="java.util.Map">
+        SELECT d.name, SUM(oi.quantity) as sales
+        FROM order_items oi
+        LEFT JOIN dishes d ON oi.dish_id = d.id
+        LEFT JOIN orders o ON oi.order_id = o.id
+        WHERE o.status IN ('completed', 'ready')
+        <if test="period == 'today'">
+            AND DATE(o.created_at) = CURDATE()
+        </if>
+        <if test="period == 'week'">
+            AND o.created_at &gt;= DATE_SUB(NOW(), INTERVAL 7 DAY)
+        </if>
+        <if test="period == 'month'">
+            AND o.created_at &gt;= DATE_SUB(NOW(), INTERVAL 30 DAY)
+        </if>
+        GROUP BY d.id, d.name
+        ORDER BY sales DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 获取订单分布统计 -->
+    <select id="getOrderDistribution" resultType="java.util.Map">
+        <if test="type == 'meal_type'">
+            SELECT
+            CASE WHEN meal_type = 'dine_in' THEN '堂食' ELSE '打包' END as name,
+            COUNT(*) as count,
+            ROUND(COUNT(*) * 100.0 / (SELECT COUNT(*) FROM orders), 2) as percentage
+            FROM orders
+            WHERE created_at &gt;= DATE_SUB(NOW(), INTERVAL 30 DAY)
+            GROUP BY meal_type
+        </if>
+        <if test="type == 'status'">
+            SELECT
+            CASE
+            WHEN status = 'completed' THEN '已完成'
+            WHEN status = 'pending' THEN '待处理'
+            WHEN status = 'preparing' THEN '进行中'
+            WHEN status = 'cancelled' THEN '已取消'
+            ELSE status END as name,
+            COUNT(*) as count,
+            ROUND(COUNT(*) * 100.0 / (SELECT COUNT(*) FROM orders), 2) as percentage
+            FROM orders
+            WHERE created_at &gt;= DATE_SUB(NOW(), INTERVAL 30 DAY)
+            GROUP BY status
+        </if>
+        <if test="type == 'canteen'">
+            SELECT r.name, COUNT(*) as count,
+            ROUND(COUNT(*) * 100.0 / (SELECT COUNT(*) FROM orders), 2) as percentage
+            FROM orders o
+            LEFT JOIN windows w ON o.window_id = w.id
+            LEFT JOIN restaurant_floors rf ON w.floor_id = rf.id
+            LEFT JOIN restaurants r ON rf.restaurant_id = r.id
+            WHERE o.created_at &gt;= DATE_SUB(NOW(), INTERVAL 30 DAY)
+            GROUP BY r.id, r.name
+        </if>
+    </select>
+
+    <!-- 获取高峰期分析数据 -->
+    <select id="getPeakHours" resultType="java.util.Map">
+        SELECT HOUR(created_at) as hour, COUNT(*) as orders
+        FROM orders
+        WHERE status IN ('completed', 'ready')
+        <if test="type == 'today'">
+            AND DATE(created_at) = CURDATE()
+        </if>
+        <if test="type == 'week'">
+            AND created_at &gt;= DATE_SUB(NOW(), INTERVAL 7 DAY)
+        </if>
+        GROUP BY HOUR(created_at)
+        ORDER BY hour
+    </select>
+
+    <!-- 获取餐厅业绩分析 -->
+    <select id="getPerformanceAnalysis" resultType="java.util.Map">
+        SELECT r.name as canteen,
+        <if test="metric == 'revenue'">
+            COALESCE(SUM(o.total_amount), 0) as value
+        </if>
+        <if test="metric == 'orders'">
+            COUNT(*) as value
+        </if>
+        <if test="metric == 'average'">
+            COALESCE(AVG(o.total_amount), 0) as value
+        </if>
+        FROM orders o
+        LEFT JOIN windows w ON o.window_id = w.id
+        LEFT JOIN restaurant_floors rf ON w.floor_id = rf.id
+        LEFT JOIN restaurants r ON rf.restaurant_id = r.id
+        WHERE o.status IN ('completed', 'ready')
+        <if test="period == 'today'">
+            AND DATE(o.created_at) = CURDATE()
+        </if>
+        <if test="period == 'week'">
+            AND o.created_at &gt;= DATE_SUB(NOW(), INTERVAL 7 DAY)
+        </if>
+        <if test="period == 'month'">
+            AND o.created_at &gt;= DATE_SUB(NOW(), INTERVAL 30 DAY)
+        </if>
+        GROUP BY r.id, r.name
+        ORDER BY value DESC
+    </select>
+
+    <!-- 获取退款分析数据 -->
+    <select id="getRefundAnalysis" resultType="java.util.Map">
+        SELECT
+        COUNT(*) as total_refunds,
+        COALESCE(SUM(refund_amount), 0) as total_amount,
+        ROUND(COUNT(*) * 100.0 / (SELECT COUNT(*) FROM orders), 2) as refund_rate,
+        AVG(TIMESTAMPDIFF(MINUTE, created_at, updated_at)) as avg_process_time
+        FROM orders
+        WHERE status = 'refunded'
+          AND created_at &gt;= DATE_SUB(NOW(), INTERVAL 30 DAY)
+    </select>
+
+    <!-- 获取退款原因分析 -->
+    <select id="getRefundReasons" resultType="java.util.Map">
+        SELECT cancel_reason as reason, COUNT(*) as count
+        FROM orders
+        WHERE status IN ('cancelled', 'refunded')
+          AND cancel_reason IS NOT NULL
+          AND created_at &gt;= DATE_SUB(NOW(), INTERVAL 30 DAY)
+        GROUP BY cancel_reason
+        ORDER BY count DESC
+    </select>
+
+    <!-- 根据条件导出订单数据 -->
+    <select id="selectOrdersForExport" resultType="java.util.Map">
+        SELECT o.order_no, r.name as canteen_name, w.name as window_name,
+               o.total_amount, o.status, o.created_at
+        FROM orders o
+        LEFT JOIN windows w ON o.window_id = w.id
+        LEFT JOIN restaurant_floors rf ON w.floor_id = rf.id
+        LEFT JOIN restaurants r ON rf.restaurant_id = r.id
+        WHERE 1=1
+        <if test="status != null &amp;&amp; status != ''">
+            AND o.status = #{status}
+        </if>
+        <if test="canteenId != null">
+            AND r.id = #{canteenId}
+        </if>
+        <if test="windowId != null">
+            AND o.window_id = #{windowId}
+        </if>
+        <if test="startDate != null">
+            AND DATE(o.created_at) &gt;= #{startDate}
+        </if>
+        <if test="endDate != null">
+            AND DATE(o.created_at) &lt;= #{endDate}
+        </if>
+        <if test="keyword != null &amp;&amp; keyword != ''">
+            AND (o.order_no LIKE CONCAT('%', #{keyword}, '%') OR o.user_phone LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY o.created_at DESC
+    </select>
+
+    <!-- 获取订单统计数据 -->
+    <select id="getOrderStatistics" resultType="java.util.Map">
+        SELECT
+        COUNT(*) as total_orders,
+        COALESCE(SUM(total_amount), 0) as total_amount,
+        COALESCE(AVG(total_amount), 0) as avg_amount,
+        COUNT(CASE WHEN status = 'completed' THEN 1 END) as completed_orders,
+        COUNT(CASE WHEN status = 'cancelled' THEN 1 END) as cancelled_orders
+        FROM orders o
+        <if test="restaurantId != null or windowId != null">
+            LEFT JOIN windows w ON o.window_id = w.id
+        </if>
+        <if test="restaurantId != null">
+            LEFT JOIN restaurant_floors rf ON w.floor_id = rf.id
+            LEFT JOIN restaurants r ON rf.restaurant_id = r.id
+        </if>
+        WHERE 1=1
+        <if test="dateStart != null">
+            AND DATE(o.created_at) &gt;= #{dateStart}
+        </if>
+        <if test="dateEnd != null">
+            AND DATE(o.created_at) &lt;= #{dateEnd}
+        </if>
+        <if test="restaurantId != null">
+            AND r.id = #{restaurantId}
+        </if>
+        <if test="windowId != null">
+            AND o.window_id = #{windowId}
+        </if>
+    </select>
+
+    <!-- 获取订单趋势数据 -->
+    <select id="getOrderTrends" resultType="java.util.Map">
+        SELECT
+        <if test="period == 'week'">
+            DATE(created_at) as date,
+        </if>
+        <if test="period == 'month'">
+            DATE_FORMAT(created_at, '%Y-%m-%d') as date,
+        </if>
+        COUNT(*) as orders,
+        COALESCE(SUM(total_amount), 0) as amount
+        FROM orders o
+        <if test="restaurantId != null">
+            LEFT JOIN windows w ON o.window_id = w.id
+            LEFT JOIN restaurant_floors rf ON w.floor_id = rf.id
+            LEFT JOIN restaurants r ON rf.restaurant_id = r.id
+        </if>
+        WHERE o.status IN ('completed', 'ready')
+        <if test="dateStart != null">
+            AND DATE(o.created_at) &gt;= #{dateStart}
+        </if>
+        <if test="dateEnd != null">
+            AND DATE(o.created_at) &lt;= #{dateEnd}
+        </if>
+        <if test="restaurantId != null">
+            AND r.id = #{restaurantId}
+        </if>
+        <if test="period == 'week'">
+            AND o.created_at &gt;= DATE_SUB(CURDATE(), INTERVAL 7 DAY)
+        </if>
+        <if test="period == 'month'">
+            AND o.created_at &gt;= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
+        </if>
+        GROUP BY DATE(o.created_at)
+        ORDER BY DATE(o.created_at)
+    </select>
+
+    <!-- 获取热门菜品数据（带参数版本）-->
+    <select id="getHotDishesWithParams" resultType="java.util.Map">
+        SELECT d.name, SUM(oi.quantity) as sales
+        FROM order_items oi
+        LEFT JOIN dishes d ON oi.dish_id = d.id
+        LEFT JOIN orders o ON oi.order_id = o.id
+        <if test="restaurantId != null">
+            LEFT JOIN windows w ON o.window_id = w.id
+            LEFT JOIN restaurant_floors rf ON w.floor_id = rf.id
+            LEFT JOIN restaurants r ON rf.restaurant_id = r.id
+        </if>
+        WHERE o.status IN ('completed', 'ready')
+        <if test="dateStart != null">
+            AND DATE(o.created_at) &gt;= #{dateStart}
+        </if>
+        <if test="dateEnd != null">
+            AND DATE(o.created_at) &lt;= #{dateEnd}
+        </if>
+        <if test="restaurantId != null">
+            AND r.id = #{restaurantId}
+        </if>
+        GROUP BY d.id, d.name
+        ORDER BY sales DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 获取分时段订单统计 -->
+    <select id="getHourlyOrderStats" resultType="java.util.Map">
+        SELECT
+        HOUR(created_at) as hour,
+        COUNT(*) as orders,
+        COALESCE(SUM(total_amount), 0) as amount
+        FROM orders o
+        <if test="restaurantId != null or windowId != null">
+            LEFT JOIN windows w ON o.window_id = w.id
+        </if>
+        <if test="restaurantId != null">
+            LEFT JOIN restaurant_floors rf ON w.floor_id = rf.id
+            LEFT JOIN restaurants r ON rf.restaurant_id = r.id
+        </if>
+        WHERE o.status IN ('completed', 'ready', 'preparing')
+        <if test="date != null">
+            AND DATE(o.created_at) = #{date}
+        </if>
+        <if test="date == null">
+            AND DATE(o.created_at) = CURDATE()
+        </if>
+        <if test="restaurantId != null">
+            AND r.id = #{restaurantId}
+        </if>
+        <if test="windowId != null">
+            AND o.window_id = #{windowId}
+        </if>
+        GROUP BY HOUR(o.created_at)
+        ORDER BY hour
+    </select>
+
+    <!-- 获取订单备注列表 -->
+    <select id="getOrderNotes" resultType="java.util.Map">
+        SELECT
+        '系统备注' as type,
+        remark as note,
+        updated_at as created_at,
+        '系统' as operator
+        FROM orders
+        WHERE id = #{orderId} AND remark IS NOT NULL
+        UNION ALL
+        SELECT
+        '管理员备注' as type,
+        admin_note as note,
+        updated_at as created_at,
+        '管理员' as operator
+        FROM orders
+        WHERE id = #{orderId} AND admin_note IS NOT NULL
+        ORDER BY created_at DESC
+    </select>
+
+    <!-- 管理员更新订单状态 -->
+    <update id="updateOrderStatusByAdmin">
+        UPDATE orders 
+        SET status = #{status}, 
+            admin_handler_id = #{adminHandlerId},
+            admin_processed_at = NOW(),
+            updated_at = NOW()
+        <if test="adminNote != null and adminNote != ''">
+            , admin_note = #{adminNote}
+        </if>
+        WHERE id = #{orderId}
+    </update>
+
+    <!-- 管理员添加订单备注 -->
+    <update id="addAdminNote">
+        UPDATE orders 
+        SET admin_note = CONCAT(IFNULL(admin_note, ''), 
+                               CASE WHEN admin_note IS NULL OR admin_note = '' THEN '' ELSE '\n' END,
+                               #{note}),
+            admin_handler_id = #{adminHandlerId},
+            admin_processed_at = NOW(),
+            updated_at = NOW()
+        WHERE id = #{orderId}
+    </update>
+
+    <!-- 管理员处理退款 -->
+    <update id="processRefund">
+        UPDATE orders 
+        SET status = 'refunded',
+            refund_amount = #{refundAmount},
+            refund_reason = #{refundReason},
+            refund_time = NOW(),
+            admin_handler_id = #{adminHandlerId},
+            admin_processed_at = NOW(),
+            updated_at = NOW()
+        WHERE id = #{orderId}
+    </update>
+
+</mapper>

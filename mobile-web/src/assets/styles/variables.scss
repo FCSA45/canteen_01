@@ -1,0 +1,180 @@
+// 颜色系统
+$primary-color: #3B82F6;
+$primary-light: #60A5FA;
+$primary-dark: #2563EB;
+$primary-gradient: linear-gradient(135deg, #3B82F6, #2563EB);
+
+$success-color: #10B981;
+$warning-color: #F59E0B;
+$danger-color: #EF4444;
+$info-color: #6B7280;
+
+// 文本颜色
+$text-primary: #1F2937;
+$text-regular: #4B5563;
+$text-secondary: #9CA3AF;
+$text-placeholder: #D1D5DB;
+$text-disabled: #E5E7EB;
+
+// 边框颜色
+$border-color-base: #E5E7EB;
+$border-color-light: #F3F4F6;
+$border-color-dark: #D1D5DB;
+
+// 背景颜色
+$background-color-base: #F9FAFB;
+$background-color-light: #FFFFFF;
+$background-color-dark: #F3F4F6;
+
+// 字体大小
+$font-size-extra-small: 10px;
+$font-size-small: 12px;
+$font-size-base: 14px;
+$font-size-medium: 16px;
+$font-size-large: 18px;
+$font-size-extra-large: 20px;
+
+// 字体粗细
+$font-weight-regular: 400;
+$font-weight-medium: 500;
+$font-weight-bold: 600;
+
+// 边距
+$spacing-extra-small: 4px;
+$spacing-small: 8px;
+$spacing-base: 12px;
+$spacing-medium: 16px;
+$spacing-large: 24px;
+$spacing-extra-large: 32px;
+
+// 圆角
+$border-radius-small: 4px;
+$border-radius-base: 6px;
+$border-radius-medium: 8px;
+$border-radius-large: 12px;
+$border-radius-circle: 50%;
+
+// 阴影
+$box-shadow-light: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+$box-shadow-base: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+$box-shadow-medium: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+$box-shadow-large: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+
+// 过渡
+$transition-fast: 0.15s ease;
+$transition-base: 0.25s ease;
+$transition-slow: 0.35s ease;
+
+// Z-index
+$z-index-dropdown: 1000;
+$z-index-fixed: 1010;
+$z-index-sticky: 1020;
+$z-index-drawer: 1030;
+$z-index-modal: 1040;
+$z-index-popover: 1050;
+$z-index-tooltip: 1060;
+
+// 响应式断点
+$breakpoint-xs: 0;
+$breakpoint-sm: 576px;
+$breakpoint-md: 768px;
+$breakpoint-lg: 992px;
+$breakpoint-xl: 1200px;
+$breakpoint-xxl: 1400px;
+
+// 导出CSS变量，使其在全局可用
+:root {
+  // 颜色
+  --primary-color: #{$primary-color};
+  --primary-light: #{$primary-light};
+  --primary-dark: #{$primary-dark};
+  --primary-gradient: #{$primary-gradient};
+  
+  --success-color: #{$success-color};
+  --warning-color: #{$warning-color};
+  --danger-color: #{$danger-color};
+  --info-color: #{$info-color};
+  
+  --text-primary: #{$text-primary};
+  --text-regular: #{$text-regular};
+  --text-secondary: #{$text-secondary};
+  --text-placeholder: #{$text-placeholder};
+  --text-disabled: #{$text-disabled};
+  
+  --border-color-base: #{$border-color-base};
+  --border-color-light: #{$border-color-light};
+  --border-color-dark: #{$border-color-dark};
+  
+  --background-color-base: #{$background-color-base};
+  --background-color-light: #{$background-color-light};
+  --background-color-dark: #{$background-color-dark};
+  
+  // 字体大小
+  --font-size-extra-small: #{$font-size-extra-small};
+  --font-size-small: #{$font-size-small};
+  --font-size-base: #{$font-size-base};
+  --font-size-medium: #{$font-size-medium};
+  --font-size-large: #{$font-size-large};
+  --font-size-extra-large: #{$font-size-extra-large};
+  
+  // 字体粗细
+  --font-weight-regular: #{$font-weight-regular};
+  --font-weight-medium: #{$font-weight-medium};
+  --font-weight-bold: #{$font-weight-bold};
+  
+  // 边距
+  --spacing-extra-small: #{$spacing-extra-small};
+  --spacing-small: #{$spacing-small};
+  --spacing-base: #{$spacing-base};
+  --spacing-medium: #{$spacing-medium};
+  --spacing-large: #{$spacing-large};
+  --spacing-extra-large: #{$spacing-extra-large};
+  
+  // 圆角
+  --border-radius-small: #{$border-radius-small};
+  --border-radius-base: #{$border-radius-base};
+  --border-radius-medium: #{$border-radius-medium};
+  --border-radius-large: #{$border-radius-large};
+  
+  // 阴影
+  --box-shadow-light: #{$box-shadow-light};
+  --box-shadow-base: #{$box-shadow-base};
+  --box-shadow-medium: #{$box-shadow-medium};
+  --box-shadow-large: #{$box-shadow-large};
+  
+  // 过渡
+  --transition-fast: #{$transition-fast};
+  --transition-base: #{$transition-base};
+  --transition-slow: #{$transition-slow};
+}
+
+// 响应式混合宏
+@mixin respond-above($breakpoint) {
+  @if $breakpoint == xs {
+    @media (min-width: $breakpoint-xs) { @content; }
+  } @else if $breakpoint == sm {
+    @media (min-width: $breakpoint-sm) { @content; }
+  } @else if $breakpoint == md {
+    @media (min-width: $breakpoint-md) { @content; }
+  } @else if $breakpoint == lg {
+    @media (min-width: $breakpoint-lg) { @content; }
+  } @else if $breakpoint == xl {
+    @media (min-width: $breakpoint-xl) { @content; }
+  } @else if $breakpoint == xxl {
+    @media (min-width: $breakpoint-xxl) { @content; }
+  }
+}
+
+@mixin respond-below($breakpoint) {
+  @if $breakpoint == xs {
+    @media (max-width: $breakpoint-sm - 1) { @content; }
+  } @else if $breakpoint == sm {
+    @media (max-width: $breakpoint-md - 1) { @content; }
+  } @else if $breakpoint == md {
+    @media (max-width: $breakpoint-lg - 1) { @content; }
+  } @else if $breakpoint == lg {
+    @media (max-width: $breakpoint-xl - 1) { @content; }
+  } @else if $breakpoint == xl {
+    @media (max-width: $breakpoint-xxl - 1) { @content; }
+  }
+} 

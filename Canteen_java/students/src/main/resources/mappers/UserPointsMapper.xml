@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo02.mapper.UserPointsMapper">
+    
+    <!-- 获取用户当前积分 -->
+    <select id="getCurrentPoints" parameterType="Long" resultType="Integer">
+        SELECT COALESCE(SUM(CASE WHEN type = 'earn' THEN points WHEN type = 'consume' THEN -points ELSE 0 END), 0) 
+        FROM user_points_logs 
+        WHERE user_id = #{userId}
+    </select>
+    
+    <!-- 分页查询用户积分历史 -->
+    <select id="getPointsHistoryPage" resultType="Map">
+        SELECT 
+            id,
+            type,
+            points,
+            reason,
+            related_type,
+            related_id,
+            balance_before,
+            balance_after,
+            created_at
+        FROM user_points_logs 
+        WHERE user_id = #{userId}
+        <if test="type != null and type != ''">
+            AND type = #{type}
+        </if>
+        <if test="startDate != null and startDate != ''">
+            AND created_at &gt;= #{startDate}
+        </if>
+        <if test="endDate != null and endDate != ''">
+            AND created_at &lt;= #{endDate}
+        </if>
+        ORDER BY created_at DESC
+        LIMIT #{offset}, #{size}
+    </select>
+    
+    <!-- 统计用户积分历史总数 -->
+    <select id="countPointsHistory" resultType="Long">
+        SELECT COUNT(*) 
+        FROM user_points_logs 
+        WHERE user_id = #{userId}
+        <if test="type != null and type != ''">
+            AND type = #{type}
+        </if>
+        <if test="startDate != null and startDate != ''">
+            AND created_at &gt;= #{startDate}
+        </if>
+        <if test="endDate != null and endDate != ''">
+            AND created_at &lt;= #{endDate}
+        </if>
+    </select>
+    
+    <!-- 获取用户积分统计 -->
+    <select id="getPointsStats" parameterType="Long" resultType="Map">
+        SELECT 
+            COALESCE(SUM(CASE WHEN type = 'earn' THEN points ELSE 0 END), 0) as totalEarned,
+            COALESCE(SUM(CASE WHEN type = 'consume' THEN points ELSE 0 END), 0) as totalSpent,
+            COALESCE(SUM(CASE WHEN type = 'earn' AND DATE(created_at) = CURDATE() THEN points ELSE 0 END), 0) as todayEarned,
+            COALESCE(SUM(CASE WHEN type = 'earn' AND YEAR(created_at) = YEAR(CURDATE()) AND MONTH(created_at) = MONTH(CURDATE()) THEN points ELSE 0 END), 0) as monthlyEarned
+        FROM user_points_logs 
+        WHERE user_id = #{userId}
+    </select>
+    
+    <!-- 插入积分记录 -->
+    <insert id="insertPointsLog">
+        INSERT INTO user_points_logs (
+            user_id, type, points, reason, related_type, related_id, 
+            balance_before, balance_after, created_at
+        ) VALUES (
+            #{userId}, #{type}, #{points}, #{reason}, #{relatedType}, #{relatedId}, 
+            #{balanceBefore}, #{balanceAfter}, NOW()
+        )
+    </insert>
+    
+    <!-- 获取用户最近的积分余额 -->
+    <select id="getLastPointsBalance" parameterType="Long" resultType="Integer">
+        SELECT balance_after 
+        FROM user_points_logs 
+        WHERE user_id = #{userId} 
+        ORDER BY created_at DESC 
+        LIMIT 1
+    </select>
+    
+    <!-- 获取用户积分余额 -->
+    <select id="getUserPoints" resultType="Integer">
+        <![CDATA[
+        SELECT COALESCE(points, 0) as points
+        FROM campus_users 
+        WHERE id = #{userId}
+        ]]>
+    </select>
+
+    <!-- 减少用户积分 -->
+    <update id="reduceUserPoints">
+        <![CDATA[
+        UPDATE campus_users 
+        SET points = points - #{points},
+            updated_at = NOW()
+        WHERE id = #{userId} AND points >= #{points}
+        ]]>
+    </update>
+
+    <!-- 增加用户积分 -->
+    <update id="addUserPoints">
+        UPDATE campus_users 
+        SET points = points + #{points},
+            updated_at = NOW()
+        WHERE id = #{userId}
+    </update>
+
+    <!-- 创建积分记录 -->
+    <insert id="createPointsRecord">
+        INSERT INTO user_points_records (
+            user_id, type, amount, balance_after, 
+            related_type, related_id, description, 
+            created_at, updated_at
+        ) VALUES (
+            #{userId}, #{type}, #{amount}, #{balanceAfter}, 
+            #{relatedType}, #{relatedId}, #{description}, 
+            NOW(), NOW()
+        )
+    </insert>
+
+    <!-- 获取用户积分记录列表 -->
+    <select id="getUserPointsRecords" resultType="Map">
+        <![CDATA[
+        SELECT 
+            upr.id,
+            upr.user_id,
+            upr.type,
+            upr.amount,
+            upr.balance_after,
+            upr.related_type,
+            upr.related_id,
+            upr.description,
+            upr.created_at,
+            upr.updated_at
+        FROM user_points_records upr
+        WHERE upr.user_id = #{userId}
+        ]]>
+        <if test="type != null and type != ''">
+            AND upr.type = #{type}
+        </if>
+        ORDER BY upr.created_at DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <!-- 统计用户积分记录总数 -->
+    <select id="countUserPointsRecords" resultType="Long">
+        SELECT COUNT(*)
+        FROM user_points_records upr
+        WHERE upr.user_id = #{userId}
+        <if test="type != null and type != ''">
+            AND upr.type = #{type}
+        </if>
+    </select>
+    
+</mapper> 

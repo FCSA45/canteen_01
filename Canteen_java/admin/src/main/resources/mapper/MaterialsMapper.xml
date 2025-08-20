@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.MaterialsMapper">
+
+    <resultMap id="BaseResultMap" type="com.example.demo01.pojo.Materials">
+            <id property="id" column="id" />
+            <result property="name" column="name" />
+            <result property="code" column="code" />
+            <result property="category" column="category" />
+            <result property="unit" column="unit" />
+            <result property="currentStock" column="current_stock" />
+            <result property="minStock" column="min_stock" />
+            <result property="maxStock" column="max_stock" />
+            <result property="unitPrice" column="unit_price" />
+            <result property="supplier" column="supplier" />
+            <result property="supplierContact" column="supplier_contact" />
+            <result property="shelfLife" column="shelf_life" />
+            <result property="storageConditions" column="storage_conditions" />
+            <result property="status" column="status" />
+            <result property="createdAt" column="created_at" />
+            <result property="updatedAt" column="updated_at" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id,name,code,category,unit,current_stock,
+        min_stock,max_stock,unit_price,supplier,supplier_contact,
+        shelf_life,storage_conditions,status,created_at,updated_at
+    </sql>
+
+    <!-- 分页查询物料，支持条件筛选 -->
+    <select id="selectMaterialsPage" resultType="com.example.demo01.pojo.Materials">
+        SELECT * FROM materials
+        <where>
+            <if test="name != null &amp;&amp; name != ''">
+                AND name LIKE CONCAT('%', #{name}, '%')
+            </if>
+            <if test="category != null &amp;&amp; category != ''">
+                AND category = #{category}
+            </if>
+            <if test="status != null &amp;&amp; status != ''">
+                <choose>
+                    <when test="status == 'sufficient'">
+                        AND current_stock > min_stock * 0.7
+                    </when>
+                    <when test="status == 'warning'">
+                        AND current_stock > min_stock * 0.3 AND current_stock &lt;= min_stock * 0.7
+                    </when>
+                    <when test="status == 'insufficient'">
+                        AND current_stock &lt;= min_stock * 0.3
+                    </when>
+                </choose>
+            </if>
+        </where>
+        ORDER BY updated_at DESC
+    </select>
+    
+    <!-- 根据条件查询所有符合条件的物料（用于导出） -->
+    <select id="selectMaterialsForExport" resultType="com.example.demo01.pojo.Materials">
+        SELECT * FROM materials
+        <where>
+            <if test="name != null &amp;&amp; name != ''">
+                AND name LIKE CONCAT('%', #{name}, '%')
+            </if>
+            <if test="category != null &amp;&amp; category != ''">
+                AND category = #{category}
+            </if>
+            <if test="status != null &amp;&amp; status != ''">
+                <choose>
+                    <when test="status == 'sufficient'">
+                        AND current_stock > min_stock * 0.7
+                    </when>
+                    <when test="status == 'warning'">
+                        AND current_stock > min_stock * 0.3 AND current_stock &lt;= min_stock * 0.7
+                    </when>
+                    <when test="status == 'insufficient'">
+                        AND current_stock &lt;= min_stock * 0.3
+                    </when>
+                </choose>
+            </if>
+        </where>
+        ORDER BY updated_at DESC
+    </select>
+</mapper>

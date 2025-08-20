@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.BackupMenuConfigMapper">
+
+    <resultMap id="BaseResultMap" type="com.entity.menu.BackupMenuConfig">
+        <id column="id" jdbcType="BIGINT" property="id"/>
+        <result column="restaurant_id" jdbcType="BIGINT" property="restaurantId"/>
+        <result column="window_id" jdbcType="BIGINT" property="windowId"/>
+        <result column="dish_id" jdbcType="BIGINT" property="dishId"/>
+        <result column="meal_type" jdbcType="VARCHAR" property="mealType"/>
+        <result column="backup_name" jdbcType="VARCHAR" property="backupName"/>
+        <result column="display_order" jdbcType="INTEGER" property="displayOrder"/>
+        <result column="is_active" jdbcType="BOOLEAN" property="isActive"/>
+        <result column="backup_type" jdbcType="VARCHAR" property="backupType"/>
+        <result column="apply_conditions" jdbcType="VARCHAR" property="applyConditions"/>
+        <result column="special_price" jdbcType="DECIMAL" property="specialPrice"/>
+        <result column="daily_limit" jdbcType="INTEGER" property="dailyLimit"/>
+        <result column="priority_level" jdbcType="INTEGER" property="priorityLevel"/>
+        <result column="auto_apply" jdbcType="BOOLEAN" property="autoApply"/>
+        <result column="valid_from" jdbcType="DATE" property="validFrom"/>
+        <result column="valid_to" jdbcType="DATE" property="validTo"/>
+        <result column="tags" jdbcType="VARCHAR" property="tags"/>
+        <result column="backup_notes" jdbcType="VARCHAR" property="backupNotes"/>
+        <result column="created_by" jdbcType="BIGINT" property="createdBy"/>
+        <result column="updated_by" jdbcType="BIGINT" property="updatedBy"/>
+        <result column="created_at" jdbcType="TIMESTAMP" property="createdAt"/>
+        <result column="updated_at" jdbcType="TIMESTAMP" property="updatedAt"/>
+        <!-- 关联字段 -->
+        <result column="dish_name" jdbcType="VARCHAR" property="dishName"/>
+        <result column="dish_image" jdbcType="VARCHAR" property="dishImage"/>
+        <result column="dish_original_price" jdbcType="DECIMAL" property="dishOriginalPrice"/>
+        <result column="category_name" jdbcType="VARCHAR" property="categoryName"/>
+        <result column="window_name" jdbcType="VARCHAR" property="windowName"/>
+        <result column="restaurant_name" jdbcType="VARCHAR" property="restaurantName"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, restaurant_id, window_id, dish_id, meal_type, backup_name, display_order,
+        is_active, backup_type, apply_conditions, special_price, daily_limit, priority_level,
+        auto_apply, valid_from, valid_to, tags, backup_notes, created_by, updated_by,
+        created_at, updated_at
+    </sql>
+
+    <!-- 批量插入备用菜单配置 -->
+    <insert id="batchInsert" parameterType="java.util.List" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO backup_menu_config (
+            restaurant_id, window_id, dish_id, meal_type, backup_name, display_order,
+            is_active, backup_type, apply_conditions, special_price, daily_limit, priority_level,
+            auto_apply, valid_from, valid_to, tags, backup_notes, created_by, created_at
+        )
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (
+                #{item.restaurantId}, #{item.windowId}, #{item.dishId}, #{item.mealType},
+                #{item.backupName}, #{item.displayOrder}, #{item.isActive}, #{item.backupType},
+                #{item.applyConditions}, #{item.specialPrice}, #{item.dailyLimit}, #{item.priorityLevel},
+                #{item.autoApply}, #{item.validFrom}, #{item.validTo}, #{item.tags},
+                #{item.backupNotes}, #{item.createdBy}, NOW()
+            )
+        </foreach>
+    </insert>
+
+    <!-- 根据备用菜单名称删除配置 -->
+    <delete id="deleteByBackupName">
+        DELETE FROM backup_menu_config
+        WHERE restaurant_id = #{restaurantId} 
+        AND backup_name = #{backupName}
+    </delete>
+
+    <!-- 复制备用菜单 -->
+    <insert id="copyBackupMenu">
+        INSERT INTO backup_menu_config (
+            restaurant_id, window_id, dish_id, meal_type, backup_name, display_order,
+            is_active, backup_type, apply_conditions, special_price, daily_limit, priority_level,
+            auto_apply, valid_from, valid_to, tags, backup_notes, created_by, created_at
+        )
+        SELECT 
+            restaurant_id, window_id, dish_id, meal_type, #{newBackupName}, display_order,
+            is_active, backup_type, apply_conditions, special_price, daily_limit, priority_level,
+            auto_apply, valid_from, valid_to, tags, backup_notes, #{createdBy}, NOW()
+        FROM backup_menu_config
+        WHERE restaurant_id = #{restaurantId} 
+        AND backup_name = #{originalBackupName}
+    </insert>
+
+    <!-- 查询备用菜单统计信息 -->
+    <select id="selectBackupMenuStats" resultType="java.util.Map">
+        SELECT 
+            backup_name,
+            backup_type,
+            COUNT(1) as dish_count,
+            SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) as active_count,
+            SUM(CASE WHEN auto_apply = 1 THEN 1 ELSE 0 END) as auto_apply_count,
+            AVG(IFNULL(priority_level, 1)) as avg_priority,
+            MIN(valid_from) as earliest_valid_from,
+            MAX(valid_to) as latest_valid_to
+        FROM backup_menu_config
+        WHERE restaurant_id = #{restaurantId}
+        <if test="backupType != null and backupType != ''">
+            AND backup_type = #{backupType}
+        </if>
+        GROUP BY backup_name, backup_type
+        ORDER BY backup_name
+    </select>
+
+    <!-- 查询即将过期的备用菜单 -->
+    <select id="selectExpiringSoon" resultMap="BaseResultMap">
+        SELECT b.*, d.name as dish_name, d.image as dish_image, d.price as dish_original_price,
+               dc.name as category_name, w.name as window_name, r.name as restaurant_name
+        FROM backup_menu_config b
+        LEFT JOIN dishes d ON b.dish_id = d.id
+        LEFT JOIN dish_categories dc ON d.category_id = dc.id
+        LEFT JOIN windows w ON b.window_id = w.id
+        LEFT JOIN restaurants r ON b.restaurant_id = r.id
+        WHERE b.restaurant_id = #{restaurantId}
+        AND b.is_active = 1
+        AND b.valid_to IS NOT NULL
+        AND b.valid_to BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL #{days} DAY)
+        ORDER BY b.valid_to ASC
+    </select>
+
+    <!-- 根据条件查询有效的备用菜单配置 -->
+    <select id="selectActiveBackupMenu" resultMap="BaseResultMap">
+        SELECT 
+            <include refid="Base_Column_List"/>
+        FROM backup_menu_config 
+        WHERE restaurant_id = #{restaurantId}
+        AND window_id = #{windowId}
+        AND meal_type = #{mealType}
+        AND is_active = 1
+        AND (valid_from IS NULL OR valid_from &lt;= #{currentDate})
+        AND (valid_to IS NULL OR valid_to &gt;= #{currentDate})
+        ORDER BY priority_level DESC, display_order ASC
+    </select>
+
+    <!-- 根据备用菜单名称查询配置 -->
+    <select id="selectByBackupName" resultMap="BaseResultMap">
+        SELECT 
+            <include refid="Base_Column_List"/>
+        FROM backup_menu_config 
+        WHERE restaurant_id = #{restaurantId}
+        AND backup_name = #{backupName}
+        AND is_active = 1
+        ORDER BY meal_type, window_id, display_order ASC
+    </select>
+
+    <!-- 查询所有备用菜单名称 -->
+    <select id="selectBackupMenuNames" resultType="string">
+        SELECT DISTINCT backup_name
+        FROM backup_menu_config 
+        WHERE restaurant_id = #{restaurantId}
+        AND is_active = 1
+        ORDER BY backup_name
+    </select>
+
+    <!-- 获取备用菜单配置详情（包含菜品信息） -->
+    <select id="selectBackupMenuWithDishes" resultMap="BaseResultMap">
+        SELECT 
+            b.*, 
+            d.name as dish_name, 
+            d.image as dish_image, 
+            d.price as dish_original_price,
+            dc.name as category_name, 
+            w.name as window_name, 
+            r.name as restaurant_name
+        FROM backup_menu_config b
+        LEFT JOIN dishes d ON b.dish_id = d.id
+        LEFT JOIN dish_categories dc ON d.category_id = dc.id
+        LEFT JOIN windows w ON b.window_id = w.id
+        LEFT JOIN restaurants r ON b.restaurant_id = r.id
+        WHERE b.restaurant_id = #{restaurantId}
+        AND b.window_id = #{windowId}
+        AND b.meal_type = #{mealType}
+        AND b.backup_name = #{backupName}
+        AND b.is_active = 1
+        ORDER BY b.display_order ASC
+    </select>
+
+</mapper>

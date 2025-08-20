@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>日期格式测试</title>
+</head>
+<body>
+    <h1>日期格式测试</h1>
+    <div id="results"></div>
+    
+    <script>
+        const results = document.getElementById('results');
+        
+        // 测试不同的日期生成方式
+        const now = new Date();
+        const isoString = now.toISOString();
+        const dateOnly = isoString.split('T')[0];
+        
+        results.innerHTML = `
+            <p>当前时间: ${now}</p>
+            <p>ISO字符串: ${isoString}</p>
+            <p>仅日期部分: ${dateOnly}</p>
+            <p>年份: ${now.getFullYear()}</p>
+            <p>月份: ${now.getMonth() + 1}</p>
+            <p>日期: ${now.getDate()}</p>
+            <hr>
+            <p>手动构建的日期字符串: ${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}</p>
+        `;
+        
+        // 模拟 API 调用的 URL
+        const windowId = 3;
+        const mealType = 'lunch';
+        const testUrl = `/admin/menus/window/${windowId}?date=${dateOnly}&meal_type=${mealType}`;
+        
+        results.innerHTML += `<p>API URL: ${testUrl}</p>`;
+    </script>
+</body>
+</html>

@@ -1,0 +1,303 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.ReviewReplyMapper">
+
+    <!-- 评价回复基础结果映射 -->
+    <resultMap id="BaseResultMap" type="com.example.demo01.pojo.ReviewReply">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="review_id" property="reviewId" jdbcType="BIGINT"/>
+        <result column="user_id" property="userId" jdbcType="BIGINT"/>
+        <result column="user_type" property="userType" jdbcType="VARCHAR"/>
+        <result column="parent_id" property="parentId" jdbcType="BIGINT"/>
+        <result column="content" property="content" jdbcType="LONGVARCHAR"/>
+        <result column="status" property="status" jdbcType="VARCHAR"/>
+        <result column="created_at" property="createdAt" jdbcType="TIMESTAMP"/>
+        <result column="updated_at" property="updatedAt" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 评价回复详情结果映射（包含关联信息） -->
+    <resultMap id="DetailResultMap" type="com.example.demo01.pojo.ReviewReply" extends="BaseResultMap">
+        <result column="replier_name" property="replierName" jdbcType="VARCHAR"/>
+        <result column="replier_type" property="replierType" jdbcType="VARCHAR"/>
+        <result column="user_avatar" property="userAvatar" jdbcType="VARCHAR"/>
+        <result column="parent_content" property="parentContent" jdbcType="LONGVARCHAR"/>
+        <result column="parent_user_name" property="parentUserName" jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <!-- 根据评价ID查询回复列表 -->
+    <select id="selectByReviewId" resultMap="DetailResultMap">
+        SELECT 
+            rr.*,
+            rr.user_type as replier_type,
+            CASE 
+                WHEN rr.user_type = 'admin' THEN au.username
+                WHEN rr.user_type = 'window_staff' THEN wsu.real_name
+                WHEN rr.user_type = 'campus' THEN cu.username
+            END as replier_name,
+            CASE 
+                WHEN rr.user_type = 'admin' THEN au.avatar
+                WHEN rr.user_type = 'window_staff' THEN wsu.avatar
+                WHEN rr.user_type = 'campus' THEN cu.avatar
+            END as user_avatar,
+            pr.content as parent_content,
+            CASE 
+                WHEN pr.user_type = 'admin' THEN pau.username
+                WHEN pr.user_type = 'window_staff' THEN pwsu.real_name
+                WHEN pr.user_type = 'campus' THEN pcu.username
+            END as parent_user_name
+        FROM review_replies rr
+        LEFT JOIN admin_users au ON rr.user_id = au.id AND rr.user_type = 'admin'
+        LEFT JOIN window_staff_users wsu ON rr.user_id = wsu.id AND rr.user_type = 'window_staff'
+        LEFT JOIN campus_users cu ON rr.user_id = cu.id AND rr.user_type = 'campus'
+        LEFT JOIN review_replies pr ON rr.parent_id = pr.id
+        LEFT JOIN admin_users pau ON pr.user_id = pau.id AND pr.user_type = 'admin'
+        LEFT JOIN window_staff_users pwsu ON pr.user_id = pwsu.id AND pr.user_type = 'window_staff'
+        LEFT JOIN campus_users pcu ON pr.user_id = pcu.id AND pr.user_type = 'campus'
+        WHERE rr.review_id = #{reviewId}
+        AND rr.status = 'normal'
+        ORDER BY rr.created_at ASC
+    </select>
+
+    <!-- 分页查询回复列表 -->
+    <select id="selectRepliesPage" resultMap="DetailResultMap">
+        SELECT 
+            rr.*,
+            rr.user_type as replier_type,
+            CASE 
+                WHEN rr.user_type = 'admin' THEN au.username
+                WHEN rr.user_type = 'window_staff' THEN wsu.real_name
+                WHEN rr.user_type = 'campus' THEN cu.username
+            END as replier_name,
+            CASE 
+                WHEN rr.user_type = 'admin' THEN au.avatar
+                WHEN rr.user_type = 'window_staff' THEN wsu.avatar
+                WHEN rr.user_type = 'campus' THEN cu.avatar
+            END as user_avatar
+        FROM review_replies rr
+        LEFT JOIN admin_users au ON rr.user_id = au.id AND rr.user_type = 'admin'
+        LEFT JOIN window_staff_users wsu ON rr.user_id = wsu.id AND rr.user_type = 'window_staff'
+        LEFT JOIN campus_users cu ON rr.user_id = cu.id AND rr.user_type = 'campus'
+        <where>
+            <if test="params.reviewId != null">
+                AND rr.review_id = #{params.reviewId}
+            </if>
+            <if test="params.userId != null">
+                AND rr.user_id = #{params.userId}
+            </if>
+            <if test="params.userType != null and params.userType != ''">
+                AND rr.user_type = #{params.userType}
+            </if>
+            <if test="params.status != null and params.status != ''">
+                AND rr.status = #{params.status}
+            </if>
+            <if test="params.keyword != null and params.keyword != ''">
+                AND rr.content LIKE CONCAT('%', #{params.keyword}, '%')
+            </if>
+            <if test="params.dateStart != null and params.dateStart != ''">
+                AND DATE(rr.created_at) &gt;= #{params.dateStart}
+            </if>
+            <if test="params.dateEnd != null and params.dateEnd != ''">
+                AND DATE(rr.created_at) &lt;= #{params.dateEnd}
+            </if>
+        </where>
+        ORDER BY rr.created_at DESC
+    </select>
+
+    <!-- 根据ID查询回复详情 -->
+    <select id="selectReplyDetail" resultMap="DetailResultMap">
+        SELECT 
+            rr.*,
+            rr.user_type as replier_type,
+            CASE 
+                WHEN rr.user_type = 'admin' THEN au.username
+                WHEN rr.user_type = 'window_staff' THEN wsu.real_name
+                WHEN rr.user_type = 'campus' THEN cu.username
+            END as replier_name,
+            CASE 
+                WHEN rr.user_type = 'admin' THEN au.avatar
+                WHEN rr.user_type = 'window_staff' THEN wsu.avatar
+                WHEN rr.user_type = 'campus' THEN cu.avatar
+            END as user_avatar,
+            pr.content as parent_content,
+            CASE 
+                WHEN pr.user_type = 'admin' THEN pau.username
+                WHEN pr.user_type = 'window_staff' THEN pwsu.real_name
+                WHEN pr.user_type = 'campus' THEN pcu.username
+            END as parent_user_name
+        FROM review_replies rr
+        LEFT JOIN admin_users au ON rr.user_id = au.id AND rr.user_type = 'admin'
+        LEFT JOIN window_staff_users wsu ON rr.user_id = wsu.id AND rr.user_type = 'window_staff'
+        LEFT JOIN campus_users cu ON rr.user_id = cu.id AND rr.user_type = 'campus'
+        LEFT JOIN review_replies pr ON rr.parent_id = pr.id
+        LEFT JOIN admin_users pau ON pr.user_id = pau.id AND pr.user_type = 'admin'
+        LEFT JOIN window_staff_users pwsu ON pr.user_id = pwsu.id AND pr.user_type = 'window_staff'
+        LEFT JOIN campus_users pcu ON pr.user_id = pcu.id AND pr.user_type = 'campus'
+        WHERE rr.id = #{id}
+    </select>
+
+    <!-- 批量更新回复状态 -->
+    <update id="batchUpdateStatus">
+        UPDATE review_replies 
+        SET status = #{status}, updated_at = #{updateTime}
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <!-- 根据评价ID统计回复数量 -->
+    <select id="countByReviewId" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM review_replies 
+        WHERE review_id = #{reviewId} AND status = 'normal'
+    </select>
+
+    <!-- 根据用户查询回复列表 -->
+    <select id="selectByUserId" resultMap="BaseResultMap">
+        SELECT * FROM review_replies 
+        WHERE user_id = #{userId} AND user_type = #{userType}
+        AND status = 'normal'
+        ORDER BY created_at DESC
+        <if test="limit != null and limit > 0">
+            LIMIT #{limit}
+        </if>
+    </select>
+
+    <!-- 查询子回复列表 -->
+    <select id="selectChildReplies" resultMap="DetailResultMap">
+        SELECT 
+            rr.*,
+            rr.user_type as replier_type,
+            CASE 
+                WHEN rr.user_type = 'admin' THEN au.username
+                WHEN rr.user_type = 'window_staff' THEN wsu.real_name
+                WHEN rr.user_type = 'campus' THEN cu.username
+            END as replier_name,
+            CASE 
+                WHEN rr.user_type = 'admin' THEN au.avatar
+                WHEN rr.user_type = 'window_staff' THEN wsu.avatar
+                WHEN rr.user_type = 'campus' THEN cu.avatar
+            END as user_avatar
+        FROM review_replies rr
+        LEFT JOIN admin_users au ON rr.user_id = au.id AND rr.user_type = 'admin'
+        LEFT JOIN window_staff_users wsu ON rr.user_id = wsu.id AND rr.user_type = 'window_staff'
+        LEFT JOIN campus_users cu ON rr.user_id = cu.id AND rr.user_type = 'campus'
+        WHERE rr.parent_id = #{parentId}
+        AND rr.status = 'normal'
+        ORDER BY rr.created_at ASC
+    </select>
+
+    <!-- 软删除回复 -->
+    <update id="softDeleteByIds">
+        UPDATE review_replies 
+        SET status = 'deleted', updated_at = #{updateTime}
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <!-- 隐藏回复 -->
+    <update id="hideByIds">
+        UPDATE review_replies 
+        SET status = 'hidden', updated_at = #{updateTime}
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <!-- 恢复回复 -->
+    <update id="restoreByIds">
+        UPDATE review_replies 
+        SET status = 'normal', updated_at = #{updateTime}
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <!-- 查询回复统计信息 -->
+    <select id="selectReplyStatistics" resultType="java.util.Map">
+        SELECT 
+            COUNT(*) as totalCount,
+            COUNT(CASE WHEN user_type = 'admin' THEN 1 END) as adminCount,
+            COUNT(CASE WHEN user_type = 'window_staff' THEN 1 END) as merchantCount,
+            COUNT(CASE WHEN user_type = 'campus' THEN 1 END) as userCount,
+            COUNT(CASE WHEN status = 'normal' THEN 1 END) as normalCount,
+            COUNT(CASE WHEN status = 'hidden' THEN 1 END) as hiddenCount,
+            COUNT(CASE WHEN status = 'deleted' THEN 1 END) as deletedCount
+        FROM review_replies
+        <where>
+            <if test="params.dateStart != null and params.dateStart != ''">
+                AND DATE(rr.created_at) &gt;= #{params.dateStart}
+            </if>
+            <if test="params.dateEnd != null and params.dateEnd != ''">
+                AND DATE(rr.created_at) &lt;= #{params.dateEnd}
+            </if>
+            <if test="params.reviewId != null">
+                AND review_id = #{params.reviewId}
+            </if>
+        </where>
+    </select>
+
+    <!-- 根据关键词搜索回复 -->
+    <select id="searchByKeyword" resultMap="DetailResultMap">
+        SELECT 
+            rr.*,
+            CASE 
+                WHEN rr.user_type = 'admin' THEN au.username
+                WHEN rr.user_type = 'window_staff' THEN wsu.real_name
+                WHEN rr.user_type = 'campus' THEN cu.username
+            END as user_name
+        FROM review_replies rr
+        LEFT JOIN admin_users au ON rr.user_id = au.id AND rr.user_type = 'admin'
+        LEFT JOIN window_staff_users wsu ON rr.user_id = wsu.id AND rr.user_type = 'window_staff'
+        LEFT JOIN campus_users cu ON rr.user_id = cu.id AND rr.user_type = 'campus'
+        WHERE rr.content LIKE CONCAT('%', #{keyword}, '%')
+        AND rr.status = 'normal'
+        ORDER BY rr.created_at DESC
+        <if test="limit != null and limit > 0">
+            LIMIT #{limit}
+        </if>
+    </select>
+
+    <!-- 检查回复是否存在 -->
+    <select id="checkReplyExists" resultType="java.lang.Boolean">
+        SELECT COUNT(*) > 0 FROM review_replies WHERE id = #{replyId}
+    </select>
+
+    <!-- 查询今日新增回复数量 -->
+    <select id="countTodayAdded" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM review_replies WHERE DATE(created_at) = #{date}
+    </select>
+
+    <!-- 查询热门回复用户 -->
+    <select id="selectActiveReplyUsers" resultType="java.util.Map">
+        SELECT 
+            user_id,
+            user_type,
+            COUNT(*) as replyCount,
+            CASE 
+                WHEN user_type = 'admin' THEN au.username
+                WHEN user_type = 'window_staff' THEN wsu.real_name
+                WHEN user_type = 'campus' THEN cu.username
+            END as userName
+        FROM review_replies rr
+        LEFT JOIN admin_users au ON rr.user_id = au.id AND rr.user_type = 'admin'
+        LEFT JOIN window_staff_users wsu ON rr.user_id = wsu.id AND rr.user_type = 'window_staff'
+        LEFT JOIN campus_users cu ON rr.user_id = cu.id AND rr.user_type = 'campus'
+        WHERE rr.status = 'normal'
+        <if test="params.dateStart != null and params.dateStart != ''">
+            AND DATE(rr.created_at) &gt;= #{params.dateStart}
+        </if>
+        <if test="params.dateEnd != null and params.dateEnd != ''">
+            AND DATE(rr.created_at) &lt;= #{params.dateEnd}
+        </if>
+        GROUP BY rr.user_id, rr.user_type
+        ORDER BY replyCount DESC
+        <if test="limit != null and limit > 0">
+            LIMIT #{limit}
+        </if>
+    </select>
+
+</mapper> 

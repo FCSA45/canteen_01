@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.WindowsMapper">
+
+    <resultMap id="BaseResultMap" type="com.entity.canteen.Windows">
+        <id column="id" property="id" />
+        <result column="restaurant_id" property="restaurantId" />
+        <result column="floor_id" property="floorId" />
+        <result column="name" property="name" />
+        <result column="code" property="code" />
+        <result column="description" property="description" />
+        <result column="floor" property="floor" />
+        <result column="position" property="position" />
+        <result column="window_type" property="windowType" />
+        <result column="is_popular" property="isPopular" />
+        <result column="business_hours" property="businessHours" />
+        <result column="contact_phone" property="contactPhone" />
+        <result column="manager_id" property="managerId" />
+        <result column="rating" property="rating" />
+        <result column="rating_count" property="ratingCount" />
+        <result column="queue_count" property="queueCount" />
+        <result column="avg_wait_time" property="avgWaitTime" />
+        <result column="capacity" property="capacity" />
+        <result column="status" property="status" />
+        <result column="sort" property="sort" />
+        <result column="deleted_at" property="deletedAt" />
+        <result column="created_at" property="createdAt" />
+        <result column="updated_at" property="updatedAt" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id,canteen_id,restaurant_id,floor_id,name,code,
+        description,floor,position,business_hours,contact_phone,
+        manager_id,rating,rating_count,queue_count,avg_wait_time,
+        capacity,status,sort,deleted_at,created_at,
+        updated_at
+    </sql>
+
+    <!-- 根据餐厅ID查询窗口列表 -->
+    <select id="selectByRestaurantId" resultMap="BaseResultMap">
+        SELECT *
+        FROM windows
+        WHERE restaurant_id = #{restaurantId}
+        AND deleted_at IS NULL
+        ORDER BY sort ASC
+    </select>
+    
+    <!-- 根据楼层ID查询窗口列表 -->
+    <select id="selectByFloorId" resultMap="BaseResultMap">
+        SELECT *
+        FROM windows
+        WHERE floor_id = #{floorId}
+        AND deleted_at IS NULL
+        ORDER BY sort ASC
+    </select>
+    
+    <!-- 查询热门窗口列表 -->
+    <select id="selectHotWindows" resultMap="BaseResultMap">
+        SELECT *
+        FROM windows
+        WHERE is_popular = 1
+        AND status = 'open'
+        AND deleted_at IS NULL
+        ORDER BY rating DESC, rating_count DESC
+        LIMIT #{limit}
+    </select>
+
+</mapper>

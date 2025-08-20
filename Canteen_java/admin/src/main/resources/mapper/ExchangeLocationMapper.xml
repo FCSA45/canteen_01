@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.ExchangeLocationMapper">
+
+    <!-- 基础结果映射 -->
+    <resultMap id="BaseResultMap" type="com.example.demo01.entity.ExchangeLocation">
+        <id column="id" property="id" />
+        <result column="name" property="name" />
+        <result column="code" property="code" />
+        <result column="address" property="address" />
+        <result column="contact_person" property="contactPerson" />
+        <result column="contact_phone" property="contactPhone" />
+        <result column="working_hours" property="workingHours" />
+        <result column="location_type" property="locationType" />
+        <result column="canteen_id" property="canteenId" />
+        <result column="capacity" property="capacity" />
+        <result column="longitude" property="longitude" />
+        <result column="latitude" property="latitude" />
+        <result column="description" property="description" />
+        <result column="notice" property="notice" />
+        <result column="sort" property="sort" />
+        <result column="status" property="status" />
+        <result column="created_at" property="createdAt" />
+        <result column="updated_at" property="updatedAt" />
+    </resultMap>
+
+    <!-- 分页查询兑换地点列表 -->
+    <select id="selectLocationPage" parameterType="map" resultType="Map">
+        SELECT 
+            el.id,
+            el.name,
+            el.code,
+            el.address,
+            el.contact_person,
+            el.contact_phone,
+            el.working_hours,
+            el.location_type,
+            el.canteen_id,
+            el.capacity,
+            el.longitude,
+            el.latitude,
+            el.description,
+            el.notice,
+            el.sort,
+            el.status,
+            el.created_at,
+            el.updated_at,
+            r.name AS restaurant_name
+        FROM exchange_locations el
+        LEFT JOIN restaurants r ON el.canteen_id = r.id
+        WHERE 1=1
+        <if test="params.name != null and params.name != ''">
+            AND el.name LIKE CONCAT('%', #{params.name}, '%')
+        </if>
+        <if test="params.locationType != null and params.locationType != ''">
+            AND el.location_type = #{params.locationType}
+        </if>
+        <if test="params.status != null and params.status != ''">
+            AND el.status = #{params.status}
+        </if>
+        <if test="params.canteenId != null">
+            AND el.canteen_id = #{params.canteenId}
+        </if>
+        ORDER BY el.sort ASC, el.created_at DESC
+        LIMIT #{params.offset}, #{params.size}
+    </select>
+
+    <!-- 统计符合条件的地点数量 -->
+    <select id="countLocations" parameterType="map" resultType="long">
+        SELECT COUNT(*)
+        FROM exchange_locations l
+        <where>
+            <if test="params.name != null and params.name != ''">
+                AND l.name LIKE CONCAT('%', #{params.name}, '%')
+            </if>
+            <if test="params.locationType != null and params.locationType != ''">
+                AND l.location_type = #{params.locationType}
+            </if>
+            <if test="params.status != null and params.status != ''">
+                AND l.status = #{params.status}
+            </if>
+            <if test="params.canteenId != null">
+                AND l.canteen_id = #{params.canteenId}
+            </if>
+        </where>
+    </select>
+
+    <!-- 根据物品ID查询可用的兑换地点列表 -->
+    <select id="selectLocationsByItemId" resultType="map">
+        SELECT 
+            l.id,
+            l.name,
+            l.code,
+            l.address,
+            l.contact_person,
+            l.contact_phone,
+            l.working_hours,
+            l.location_type,
+            l.description,
+            l.notice,
+            l.status,
+            eil.is_default,
+            eil.stock_limit,
+            r.name AS restaurant_name
+        FROM exchange_locations l
+        INNER JOIN exchange_item_locations eil ON l.id = eil.location_id
+        LEFT JOIN restaurants r ON l.canteen_id = r.id
+        WHERE eil.item_id = #{itemId} 
+        AND l.status = 'active'
+        ORDER BY eil.is_default DESC, l.sort ASC
+    </select>
+
+    <!-- 查询可用兑换地点（用于下拉选择） -->
+    <select id="selectActiveLocations" resultType="Map">
+        SELECT 
+            l.id,
+            l.name,
+            l.code,
+            l.address,
+            l.location_type,
+            l.working_hours,
+            l.status,
+            r.name AS restaurant_name
+        FROM exchange_locations l
+        LEFT JOIN restaurants r ON l.canteen_id = r.id
+        WHERE l.status = 'active'
+        ORDER BY l.sort ASC, l.name ASC
+    </select>
+
+    <!-- 根据地点类型查询地点列表 -->
+    <select id="selectLocationsByType" resultType="map">
+        SELECT 
+            l.id,
+            l.name,
+            l.code,
+            l.address,
+            l.contact_person,
+            l.contact_phone,
+            l.working_hours,
+            l.status,
+            r.name AS restaurant_name
+        FROM exchange_locations l
+        LEFT JOIN restaurants r ON l.canteen_id = r.id
+        WHERE l.location_type = #{locationType}
+        AND l.status = 'active'
+        ORDER BY l.sort ASC, l.name ASC
+    </select>
+
+</mapper> 

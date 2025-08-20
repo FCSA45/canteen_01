@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.WithdrawRecordsMapper">
+
+    <resultMap id="BaseResultMap" type="com.entity.order.WithdrawRecords">
+            <id property="id" column="id" />
+            <result property="userId" column="user_id" />
+            <result property="withdrawNo" column="withdraw_no" />
+            <result property="amount" column="amount" />
+            <result property="fee" column="fee" />
+            <result property="actualAmount" column="actual_amount" />
+            <result property="bankCardId" column="bank_card_id" />
+            <result property="bankName" column="bank_name" />
+            <result property="bankAccount" column="bank_account" />
+            <result property="accountName" column="account_name" />
+            <result property="status" column="status" />
+            <result property="remark" column="remark" />
+            <result property="processedAt" column="processed_at" />
+            <result property="completedAt" column="completed_at" />
+            <result property="createdAt" column="created_at" />
+            <result property="updatedAt" column="updated_at" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id,user_id,withdraw_no,amount,fee,actual_amount,
+        bank_card_id,bank_name,bank_account,account_name,status,
+        remark,processed_at,completed_at,created_at,updated_at
+    </sql>
+</mapper>

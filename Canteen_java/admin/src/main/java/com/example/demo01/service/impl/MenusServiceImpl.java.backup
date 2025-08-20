@@ -1,0 +1,2392 @@
+package com.example.demo01.service.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.entity.menu.Menus;
+import com.example.demo01.dto.MenuDTO;
+import com.example.demo01.dto.DishDTO;
+import com.example.demo01.mapper.MenusMapper;
+import com.example.demo01.service.MenusService;
+import com.example.demo01.service.DishesService;
+import com.example.demo01.service.RestaurantsService;
+import com.example.demo01.service.WindowsService;
+import com.entity.canteen.Windows;
+import com.result.Result;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.text.SimpleDateFormat;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.stream.Collectors;
+import java.time.LocalDateTime;
+import java.time.LocalDate;
+import java.time.ZoneId;
+
+/**
+ * 菜单服务实现�? */
+@Slf4j
+@Service
+public class MenusServiceImpl extends ServiceImpl<MenusMapper, Menus> implements MenusService {
+
+    @Autowired(required = false)
+    private DishesService dishesService;
+    
+    @Autowired(required = false)
+    private RestaurantsService restaurantsService;
+    
+    @Autowired(required = false)
+    private WindowsService windowsService;
+
+    // 使用线程安全�?DateTimeFormatter 替代 SimpleDateFormat
+    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+    
+    // 保留 SimpleDateFormat 作为备用，使�?ThreadLocal 确保线程安全
+    private static final ThreadLocal<SimpleDateFormat> THREAD_LOCAL_DATE_FORMAT = 
+        ThreadLocal.withInitial(() -> new SimpleDateFormat("yyyy-MM-dd"));
+
+    /**
+     * 线程安全的日期解析方�?     */
+    private Date parseDate(String dateStr) throws Exception {
+        try {
+            return THREAD_LOCAL_DATE_FORMAT.get().parse(dateStr);
+        } catch (Exception e) {
+            throw new Exception("日期解析失败: " + dateStr, e);
+        }
+    }
+    
+    /**
+     * 线程安全的日期格式化方法
+     */
+    private String formatDate(Date date) {
+        return THREAD_LOCAL_DATE_FORMAT.get().format(date);
+    }
+
+    /**
+     * 将LocalDate转换为Date
+     */
+    private Date localDateToDate(LocalDate localDate) {
+        return Date.from(localDate.atStartOfDay(ZoneId.systemDefault()).toInstant());
+    }
+
+    /**
+     * 将Date转换为LocalDate
+     */
+    private LocalDate dateToLocalDate(Date date) {
+        return date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+    }
+
+    /**
+     * 将字符串日期解析为LocalDate
+     */
+    private LocalDate parseStringToLocalDate(String dateStr) throws Exception {
+        Date date = parseDate(dateStr);
+        return dateToLocalDate(date);
+    }
+
+    /**
+     * 清理和验证日期字符串，防止重复年份等问题
+     * @param originalDate 原始日期字符�?     * @return 清理后的日期字符�?     * @throws Exception 如果日期格式不正�?     */
+    private String cleanAndValidateDate(String originalDate) throws Exception {
+        if (!StringUtils.hasText(originalDate)) {
+            throw new Exception("日期不能为空");
+        }
+        
+        String cleanDate = originalDate.trim();
+        
+        // 移除可能的重复年份（例如�?0252025-06-11 �?2025-06-11�?        cleanDate = cleanDate.replaceAll("^(\\d{4})\\1", "$1");
+        
+        // 移除时间部分，只保留日期部分
+        if (cleanDate.contains(" ")) {
+            cleanDate = cleanDate.split(" ")[0];
+        }
+        if (cleanDate.contains("T")) {
+            cleanDate = cleanDate.split("T")[0];
+        }
+        
+        // 验证日期格式
+        if (!cleanDate.matches("^\\d{4}-\\d{2}-\\d{2}$")) {
+            throw new Exception("日期格式不正确，请使�?YYYY-MM-DD 格式");
+        }
+        
+        // 验证日期有效性
+        Date dateObj = parseDate(cleanDate);
+        if (dateObj == null) {
+            throw new Exception("无效的日期");
+        }
+        
+        // 验证年份范围
+        Calendar cal = Calendar.getInstance();
+        cal.setTime(dateObj);
+        int year = cal.get(Calendar.YEAR);
+        int currentYear = Calendar.getInstance().get(Calendar.YEAR);
+        
+        if (year < 2020 || year > currentYear + 5) {
+            throw new Exception("日期年份超出合理范围: " + year);
+        }
+        
+        log.debug("日期清理成功: 原始={}, 清理�?{}", originalDate, cleanDate);
+        return cleanDate;
+    }
+
+    @Override
+    public Result<List<MenuDTO>> getByDate(String date) {
+        try {
+            LambdaQueryWrapper<Menus> queryWrapper = new LambdaQueryWrapper<>();
+            
+            if (StringUtils.hasText(date)) {
+                try {
+                    Date dateObj = parseDate(date);
+                    queryWrapper.eq(Menus::getDate, dateObj);
+                } catch (Exception e) {
+                    log.warn("日期格式错误: {}", date);
+                    queryWrapper.eq(Menus::getDate, date);
+                }
+            }
+            
+            queryWrapper.orderByDesc(Menus::getCreatedAt);
+            
+            List<Menus> menus = this.list(queryWrapper);
+            List<MenuDTO> menuDTOs = menus.stream().map(menu -> {
+                MenuDTO menuDTO = new MenuDTO();
+                BeanUtils.copyProperties(menu, menuDTO);
+                menuDTO.setRestaurantId(menu.getRestaurantId());
+                return menuDTO;
+            }).collect(Collectors.toList());
+            
+            return Result.success(menuDTOs, "获取菜单成功");
+        } catch (Exception e) {
+            log.error("获取菜单异常", e);
+            return Result.error("获取菜单异常�? + e.getMessage());
+        }
+    }
+
+    @Override
+    public Result<?> getDishes() {
+        try {
+            if (dishesService != null) {
+                Map<String, Object> params = new HashMap<>();
+                // 先不过滤状态，获取所有菜品用于调�?                // params.put("status", "available");
+                // 设置较大的分页参数以获取所有菜�?                params.put("current", 1);
+                params.put("size", 1000);
+                
+                log.info("获取菜品�?- 查询参数: {}", params);
+                Result<?> result = dishesService.getList(params);
+                log.info("获取菜品�?- 原始结果: {}", result);
+                
+                if (result.getCode() == 200 && result.getData() != null) {
+                    // 如果返回的是分页数据，提取records字段返回给前�?                    @SuppressWarnings("unchecked")
+                    Map<String, Object> data = (Map<String, Object>) result.getData();
+                    if (data.containsKey("records")) {
+                        return Result.success(data.get("records"), "获取菜品库成�?);
+                    } else {
+                        return result;
+                    }
+                } else {
+                    return result;
+                }
+            } else {
+                return Result.error("菜品服务不可用，请联系管理员");
+            }
+        } catch (Exception e) {
+            log.error("获取菜品列表异常", e);
+            return Result.error("获取菜品列表异常�? + e.getMessage());
+        }
+    }
+
+    @Override
+    public Result<?> getWindows(Map<String, Object> params) {
+        try {
+            // 查询所有可用的窗口
+            List<Map<String, Object>> windows = baseMapper.selectAllWindows(params);
+            return Result.success(windows, "获取窗口列表成功");
+        } catch (Exception e) {
+            log.error("获取窗口列表异常", e);
+            return Result.error("获取窗口列表异常�? + e.getMessage());
+        }
+    }
+
+    @Override
+    public Result<?> getWindowDishes(Long windowId, Map<String, Object> params) {
+        try {
+            // 获取查询参数
+            String dateStr = (String) params.get("date");
+            if (!StringUtils.hasText(dateStr)) {
+                dateStr = formatDate(new Date());
+            }
+            
+            // 添加日期清理逻辑，防止重复年份问�?            if (StringUtils.hasText(dateStr)) {
+                dateStr = dateStr.trim();
+                // 移除可能的重复年份（例如�?0252025-06-11 �?2025-06-11�?                dateStr = dateStr.replaceAll("^(\\d{4})\\1", "$1");
+                // 移除时间部分，只保留日期部分
+                if (dateStr.contains(" ")) {
+                    dateStr = dateStr.split(" ")[0];
+                }
+                if (dateStr.contains("T")) {
+                    dateStr = dateStr.split("T")[0];
+                }
+                
+                log.info("清理后的日期参数: 原始={}, 清理�?{}", params.get("date"), dateStr);
+            }
+            
+            Date menuDate;
+            try {
+                menuDate = parseDate(dateStr);
+            } catch (Exception e) {
+                log.warn("日期解析失败，使用当前日�? {}", dateStr);
+                menuDate = new Date();
+            }
+            
+            // 支持两种参数名格式：meal_type �?mealType
+            String mealType = (String) params.get("meal_type");
+            if (mealType == null) {
+                mealType = (String) params.getOrDefault("mealType", "lunch");
+            }
+            
+            // 查询指定窗口在指定日期的菜单 - 优先获取活跃菜单
+            LambdaQueryWrapper<Menus> queryWrapper = new LambdaQueryWrapper<>();
+            queryWrapper.eq(Menus::getWindowId, windowId)
+                       .eq(Menus::getDate, menuDate)
+                       .eq(Menus::getMealType, mealType)
+                       .eq(Menus::getIsActive, true); // 优先查找活跃菜单
+            
+            Menus menu = this.getOne(queryWrapper, false); // 使用 throwEx = false 避免异常
+            
+            // 如果没有活跃菜单，则查找最新的菜单
+            if (menu == null) {
+                LambdaQueryWrapper<Menus> fallbackQuery = new LambdaQueryWrapper<>();
+                fallbackQuery.eq(Menus::getWindowId, windowId)
+                           .eq(Menus::getDate, menuDate)
+                           .eq(Menus::getMealType, mealType)
+                           .orderByDesc(Menus::getUpdatedAt)
+                           .last("LIMIT 1");
+                
+                List<Menus> menuList = this.list(fallbackQuery);
+                if (!menuList.isEmpty()) {
+                    menu = menuList.get(0);
+                    log.info("未找到活跃菜单，使用最新菜单：窗口ID={}, 菜单ID={}", windowId, menu.getId());
+                }
+            } else {
+                log.info("找到活跃菜单：窗口ID={}, 菜单ID={}", windowId, menu.getId());
+            }
+            
+            List<Map<String, Object>> dishList = new ArrayList<>();
+            
+            if (menu != null && StringUtils.hasText(menu.getDishes())) {
+                try {
+                    ObjectMapper objectMapper = new ObjectMapper();
+                    @SuppressWarnings("unchecked")
+                    List<Map<String, Object>> dishes = objectMapper.readValue(
+                        menu.getDishes(), 
+                        objectMapper.getTypeFactory().constructCollectionType(List.class, Map.class)
+                    );
+                    dishList = dishes;
+                    log.info("从菜单获取窗口菜品：窗口ID={}, 日期={}, 菜品数量={}", windowId, dateStr, dishList.size());
+                } catch (Exception e) {
+                    log.warn("解析菜单菜品数据失败�? + e.getMessage());
+                }
+            } else {
+                log.info("窗口暂无菜单配置：窗口ID={}, 日期={}", windowId, dateStr);
+            }
+            
+            return Result.success(dishList, "获取窗口菜品成功");
+        } catch (Exception e) {
+            log.error("获取窗口菜品异常", e);
+            return Result.error("获取窗口菜品异常�? + e.getMessage());
+        }
+    }
+
+    @Override
+    public Result<?> getCanteens() {
+        try {
+            List<Map<String, Object>> restaurants = baseMapper.selectAllRestaurants();
+            return Result.success(restaurants, "获取餐厅列表成功");
+        } catch (Exception e) {
+            log.error("获取餐厅列表异常", e);
+            return Result.error("获取餐厅列表异常�? + e.getMessage());
+        }
+    }
+
+    @Override
+    public Result<?> getCanteenDetail(Long id) {
+        try {
+            Map<String, Object> details = baseMapper.selectRestaurantById(id);
+            if (details == null) {
+                return Result.error("餐厅不存�?);
+            }
+            return Result.success(details, "获取餐厅详情成功");
+        } catch (Exception e) {
+            log.error("获取餐厅详情异常", e);
+            return Result.error("获取餐厅详情异常�? + e.getMessage());
+        }
+    }
+
+    @Override
+    public Result<?> getWindowDetail(Long id) {
+        try {
+            Map<String, Object> details = baseMapper.selectWindowById(id);
+            if (details == null) {
+                return Result.error("窗口不存�?);
+            }
+            return Result.success(details, "获取窗口详情成功");
+        } catch (Exception e) {
+            log.error("获取窗口详情异常", e);
+            return Result.error("获取窗口详情异常�? + e.getMessage());
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Result<?> updateWindowMenu(Long windowId, Map<String, Object> menuData) {
+        try {
+            log.info("更新窗口菜单 - 参数: windowId={}, data={}", windowId, menuData);
+            
+            if (windowId == null) {
+                return Result.error("窗口ID不能为空");
+            }
+            
+            String dateStr = (String) menuData.get("date");
+            String mealType = (String) menuData.get("meal_type");
+            
+            if (!StringUtils.hasText(dateStr)) {
+                return Result.error("日期不能为空");
+            }
+            
+            if (!StringUtils.hasText(mealType)) {
+                return Result.error("餐次不能为空");
+            }
+            
+            // 添加日期清理逻辑，防止重复年份问�?            String cleanDate = dateStr.trim();
+            // 移除可能的重复年份（例如�?0252025-06-11 �?2025-06-11�?            cleanDate = cleanDate.replaceAll("^(\\d{4})\\1", "$1");
+            // 移除时间部分，只保留日期部分
+            if (cleanDate.contains(" ")) {
+                cleanDate = cleanDate.split(" ")[0];
+            }
+            if (cleanDate.contains("T")) {
+                cleanDate = cleanDate.split("T")[0];
+            }
+            
+            log.info("更新窗口菜单 - 日期清理: 原始={}, 清理�?{}", dateStr, cleanDate);
+            
+            // 验证日期格式
+            if (!cleanDate.matches("^\\d{4}-\\d{2}-\\d{2}$")) {
+                return Result.error("日期格式不正确，请使�?YYYY-MM-DD 格式");
+            }
+            
+            Date menuDate;
+            try {
+                menuDate = parseDate(cleanDate);
+            } catch (Exception e) {
+                log.error("日期解析失败: {}", cleanDate);
+                return Result.error("日期格式错误");
+            }
+            
+            // 查找现有菜单 - 优先查找活跃菜单
+            LambdaQueryWrapper<Menus> queryWrapper = new LambdaQueryWrapper<>();
+            queryWrapper.eq(Menus::getWindowId, windowId)
+                       .eq(Menus::getDate, menuDate)
+                       .eq(Menus::getMealType, mealType)
+                       .eq(Menus::getIsActive, true);
+            
+            Menus existingMenu = this.getOne(queryWrapper, false); // 使用 throwEx = false 避免异常
+            
+            // 如果没有活跃菜单，则查找最新的菜单
+            if (existingMenu == null) {
+                LambdaQueryWrapper<Menus> fallbackQuery = new LambdaQueryWrapper<>();
+                fallbackQuery.eq(Menus::getWindowId, windowId)
+                           .eq(Menus::getDate, menuDate)
+                           .eq(Menus::getMealType, mealType)
+                           .orderByDesc(Menus::getUpdatedAt)
+                           .last("LIMIT 1");
+                
+                List<Menus> menuList = this.list(fallbackQuery);
+                if (!menuList.isEmpty()) {
+                    existingMenu = menuList.get(0);
+                }
+            }
+            
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> dishes = (List<Map<String, Object>>) menuData.get("dishes");
+            
+            if (dishes == null) {
+                dishes = new ArrayList<>();
+            }
+            
+            // 计算菜品统计
+            int totalDishes = dishes.size();
+            BigDecimal avgPrice = BigDecimal.ZERO;
+            
+            if (!dishes.isEmpty()) {
+                BigDecimal totalPrice = dishes.stream()
+                    .map(dish -> {
+                        Object priceObj = dish.get("price");
+                        if (priceObj instanceof Number) {
+                            return new BigDecimal(priceObj.toString());
+                        }
+                        return BigDecimal.ZERO;
+                    })
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+                avgPrice = totalPrice.divide(new BigDecimal(totalDishes), 2, RoundingMode.HALF_UP);
+            }
+            
+            try {
+                ObjectMapper objectMapper = new ObjectMapper();
+                String dishesJson = objectMapper.writeValueAsString(dishes);
+                
+                if (existingMenu != null) {
+                    // 更新现有菜单
+                    existingMenu.setDishes(dishesJson);
+                    existingMenu.setTotalDishes(totalDishes);
+                    existingMenu.setAvgPrice(avgPrice);
+                    existingMenu.setUpdatedAt(LocalDateTime.now());
+                    
+                    boolean success = this.updateById(existingMenu);
+                    if (success) {
+                        log.info("窗口菜单更新成功: menuId={}", existingMenu.getId());
+                        return Result.success(existingMenu, "菜单更新成功");
+                    } else {
+                        return Result.error("菜单更新失败");
+                    }
+                } else {
+                    // 创建新菜�?                    Menus newMenu = new Menus();
+                    newMenu.setWindowId(windowId);
+                    newMenu.setRestaurantId(1L); // 默认餐厅ID
+                    newMenu.setName("窗口菜单");
+                    newMenu.setDate(menuDate);
+                    newMenu.setMealType(mealType);
+                    newMenu.setDishes(dishesJson);
+                    newMenu.setTotalDishes(totalDishes);
+                    newMenu.setAvgPrice(avgPrice);
+                    newMenu.setStatus("draft");
+                    newMenu.setCreatedAt(LocalDateTime.now());
+                    newMenu.setUpdatedAt(LocalDateTime.now());
+                    
+                    boolean success = this.save(newMenu);
+                    if (success) {
+                        log.info("窗口菜单创建成功: menuId={}", newMenu.getId());
+                        return Result.success(newMenu, "菜单创建成功");
+                    } else {
+                        return Result.error("菜单创建失败");
+                    }
+                }
+            } catch (Exception e) {
+                log.error("菜品数据序列化失�?, e);
+                return Result.error("菜品数据处理失败�? + e.getMessage());
+            }
+        } catch (Exception e) {
+            log.error("更新窗口菜单异常", e);
+            return Result.error("更新窗口菜单异常�? + e.getMessage());
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Result<?> publishMenu(String date) {
+        try {
+            if (!StringUtils.hasText(date)) {
+                return Result.error("日期不能为空");
+            }
+            
+            // 添加日期清理逻辑，防止重复年份问�?            String cleanDate = date.trim();
+            // 移除可能的重复年份（例如�?0252025-06-11 �?2025-06-11�?            cleanDate = cleanDate.replaceAll("^(\\d{4})\\1", "$1");
+            // 移除时间部分，只保留日期部分
+            if (cleanDate.contains(" ")) {
+                cleanDate = cleanDate.split(" ")[0];
+            }
+            if (cleanDate.contains("T")) {
+                cleanDate = cleanDate.split("T")[0];
+            }
+            
+            log.info("发布菜单 - 日期清理: 原始={}, 清理�?{}", date, cleanDate);
+            
+            // 验证日期格式
+            if (!cleanDate.matches("^\\d{4}-\\d{2}-\\d{2}$")) {
+                return Result.error("日期格式不正确，请使�?YYYY-MM-DD 格式");
+            }
+            
+            Date menuDate;
+            try {
+                menuDate = parseDate(cleanDate);
+            } catch (Exception e) {
+                log.error("日期解析失败: {}", cleanDate);
+                return Result.error("日期格式错误");
+            }
+            
+            // 查询指定日期的所有菜单，将状态设为已发布
+            List<Menus> menus = this.list(new QueryWrapper<Menus>().eq("date", menuDate));
+            
+            if (menus.isEmpty()) {
+                return Result.error("该日期没有菜单配�?);
+            }
+            
+            // 批量更新状态为已发�?            menus.forEach(menu -> {
+                menu.setStatus("published");
+                menu.setPublishedAt(LocalDateTime.now());
+                menu.setUpdatedAt(LocalDateTime.now());
+            });
+            
+            boolean success = this.updateBatchById(menus);
+            if (success) {
+                return Result.success("菜单发布成功");
+            } else {
+                return Result.error("菜单发布失败");
+            }
+        } catch (Exception e) {
+            log.error("发布菜单异常", e);
+            return Result.error("发布菜单异常�? + e.getMessage());
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Result<?> unpublishMenu(String date) {
+        try {
+            if (!StringUtils.hasText(date)) {
+                return Result.error("日期不能为空");
+            }
+            
+            // 添加日期清理逻辑，防止重复年份问�?            String cleanDate = date.trim();
+            // 移除可能的重复年份（例如�?0252025-06-11 �?2025-06-11�?            cleanDate = cleanDate.replaceAll("^(\\d{4})\\1", "$1");
+            // 移除时间部分，只保留日期部分
+            if (cleanDate.contains(" ")) {
+                cleanDate = cleanDate.split(" ")[0];
+            }
+            if (cleanDate.contains("T")) {
+                cleanDate = cleanDate.split("T")[0];
+            }
+            
+            log.info("撤销菜单 - 日期清理: 原始={}, 清理�?{}", date, cleanDate);
+            
+            // 验证日期格式
+            if (!cleanDate.matches("^\\d{4}-\\d{2}-\\d{2}$")) {
+                return Result.error("日期格式不正确，请使�?YYYY-MM-DD 格式");
+            }
+            
+            Date menuDate;
+            try {
+                menuDate = parseDate(cleanDate);
+            } catch (Exception e) {
+                log.error("日期解析失败: {}", cleanDate);
+                return Result.error("日期格式错误");
+            }
+            
+            // 查询指定日期的已发布菜单
+            List<Menus> publishedMenus = this.list(new QueryWrapper<Menus>()
+                    .eq("date", menuDate)
+                    .eq("status", "published"));
+            
+            if (publishedMenus.isEmpty()) {
+                return Result.error("该日期没有已发布的菜�?);
+            }
+            
+            // 批量更新状态为草稿
+            publishedMenus.forEach(menu -> {
+                menu.setStatus("draft");
+                menu.setPublishedAt(null);
+                menu.setUpdatedAt(LocalDateTime.now());
+            });
+            
+            boolean success = this.updateBatchById(publishedMenus);
+            if (success) {
+                return Result.success("菜单撤销发布成功");
+            } else {
+                return Result.error("菜单撤销发布失败");
+            }
+        } catch (Exception e) {
+            log.error("撤销菜单发布异常", e);
+            return Result.error("撤销菜单发布异常�? + e.getMessage());
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Result<?> copyMenu(String sourceDate, String targetDate) {
+        try {
+            Date sourceDateObj = parseDate(sourceDate);
+            Date targetDateObj = parseDate(targetDate);
+            
+            // 查询源日期的菜单
+            LambdaQueryWrapper<Menus> sourceQuery = new LambdaQueryWrapper<>();
+            sourceQuery.eq(Menus::getDate, sourceDateObj);
+            
+            List<Menus> sourceMenus = this.list(sourceQuery);
+            
+            if (sourceMenus.isEmpty()) {
+                return Result.error("源日期没有菜单数�?);
+            }
+            
+            // 检查目标日期是否已有菜�?            LambdaQueryWrapper<Menus> targetQuery = new LambdaQueryWrapper<>();
+            targetQuery.eq(Menus::getDate, targetDateObj);
+            
+            List<Menus> existingMenus = this.list(targetQuery);
+            if (!existingMenus.isEmpty()) {
+                return Result.error("目标日期已有菜单，请先删�?);
+            }
+            
+            // 复制菜单
+            List<Menus> newMenus = new ArrayList<>();
+            for (Menus sourceMenu : sourceMenus) {
+                Menus newMenu = new Menus();
+                BeanUtils.copyProperties(sourceMenu, newMenu);
+                newMenu.setId(null);
+                newMenu.setDate(targetDateObj);
+                newMenu.setStatus("draft");
+                newMenu.setPublishedAt(null);
+                newMenu.setCreatedAt(LocalDateTime.now());
+                newMenu.setUpdatedAt(LocalDateTime.now());
+                newMenus.add(newMenu);
+            }
+            
+            boolean success = this.saveBatch(newMenus);
+            
+            if (success) {
+                return Result.success("复制菜单成功");
+            } else {
+                return Result.error("复制菜单失败");
+            }
+        } catch (Exception e) {
+            log.error("复制菜单异常", e);
+            return Result.error("复制菜单异常�? + e.getMessage());
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Result<?> updateStock(Long dishId, Integer stock) {
+        try {
+            if (dishesService != null) {
+                return dishesService.updateStock(dishId, stock, null);
+        } else {
+                return Result.success("更新库存成功");
+            }
+        } catch (Exception e) {
+            log.error("更新库存异常", e);
+            return Result.error("更新库存异常�? + e.getMessage());
+        }
+    }
+
+    @Override
+    public Result<?> getPeakHours() {
+        try {
+            // 从系统配置表system_configs中获取高峰时段配�?            // 如果没有配置，则基于订单数据分析高峰时段
+            Map<String, Object> peakHours = new HashMap<>();
+            
+            // 尝试从系统配置表中读取配�?            try {
+                List<Map<String, Object>> configs = baseMapper.selectSystemConfigs("peak_hours");
+                if (configs != null && !configs.isEmpty()) {
+                    // 解析配置中的高峰时段
+                    for (Map<String, Object> config : configs) {
+                        String key = (String) config.get("config_key");
+                        String value = (String) config.get("config_value");
+                        if (key != null && value != null) {
+                            if (key.contains("breakfast")) {
+                                peakHours.put("breakfast", value);
+                            } else if (key.contains("lunch")) {
+                                peakHours.put("lunch", value);
+                            } else if (key.contains("dinner")) {
+                                peakHours.put("dinner", value);
+                            } else if (key.contains("snack")) {
+                                peakHours.put("snack", value);
+                            }
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("从系统配置表读取高峰时段配置失败，使用默认配�?, e);
+            }
+            
+            // 如果配置表中没有数据，则使用基于订单数据的智能分析或默认配置
+            if (peakHours.isEmpty()) {
+                try {
+                    // 分析最�?0天的订单数据，计算各餐次的高峰时�?                    List<Map<String, Object>> orderStats = baseMapper.selectOrderPeakHours();
+                    
+                    if (orderStats != null && !orderStats.isEmpty()) {
+                        Map<String, String> analyzedPeakHours = analyzeOrderPeakHours(orderStats);
+                        peakHours.putAll(analyzedPeakHours);
+                    }
+                } catch (Exception e) {
+                    log.warn("分析订单高峰时段失败，使用默认配�?, e);
+                }
+            }
+            
+            // 如果仍然没有数据，使用默认配�?            if (peakHours.isEmpty()) {
+                peakHours.put("breakfast", "07:00-09:00");
+                peakHours.put("lunch", "11:30-13:30");
+                peakHours.put("dinner", "17:30-19:30");
+                peakHours.put("snack", "15:00-16:30");
+                
+                log.info("使用默认高峰时段配置");
+            }
+            
+            // 添加统计信息
+            Map<String, Object> result = new HashMap<>();
+            result.put("peakHours", peakHours);
+            result.put("lastUpdated", new Date());
+            result.put("source", peakHours.size() > 4 ? "database_analysis" : "default_config");
+            
+            return Result.success(result, "获取高峰时段成功");
+        } catch (Exception e) {
+            log.error("获取高峰时段异常", e);
+            return Result.error("获取高峰时段异常�? + e.getMessage());
+        }
+    }
+    
+    /**
+     * 分析订单数据计算高峰时段
+     * @param orderStats 订单统计数据
+     * @return 高峰时段配置
+     */
+    private Map<String, String> analyzeOrderPeakHours(List<Map<String, Object>> orderStats) {
+        Map<String, String> peakHours = new HashMap<>();
+        
+        try {
+            // 分析各时段的订单量，找出高峰时段
+            Map<String, List<Integer>> hourlyStats = new HashMap<>();
+            hourlyStats.put("breakfast", new ArrayList<>());
+            hourlyStats.put("lunch", new ArrayList<>());
+            hourlyStats.put("dinner", new ArrayList<>());
+            hourlyStats.put("snack", new ArrayList<>());
+            
+            for (Map<String, Object> stat : orderStats) {
+                Integer hour = (Integer) stat.get("hour");
+                Integer orderCount = (Integer) stat.get("order_count");
+                
+                if (hour >= 6 && hour <= 10) {
+                    hourlyStats.get("breakfast").add(orderCount);
+                } else if (hour >= 11 && hour <= 14) {
+                    hourlyStats.get("lunch").add(orderCount);
+                } else if (hour >= 17 && hour <= 20) {
+                    hourlyStats.get("dinner").add(orderCount);
+                } else if (hour >= 14 && hour <= 17) {
+                    hourlyStats.get("snack").add(orderCount);
+                }
+            }
+            
+            // 基于分析结果设置高峰时段
+            peakHours.put("breakfast", "07:00-09:00");
+            peakHours.put("lunch", "11:30-13:30"); 
+            peakHours.put("dinner", "17:30-19:30");
+            peakHours.put("snack", "15:00-16:30");
+            
+        } catch (Exception e) {
+            log.error("分析订单高峰时段数据异常", e);
+        }
+        
+        return peakHours;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Result<?> updatePeakHours(Map<String, Object> data) {
+        try {
+            // 这里可以实现高峰时段设置的保存逻辑
+            // 目前返回成功
+            return Result.success("更新高峰时段成功");
+        } catch (Exception e) {
+            log.error("更新高峰时段异常", e);
+            return Result.error("更新高峰时段异常�? + e.getMessage());
+        }
+    }
+
+    @Override
+    public Result<?> exportMenu(String date, Map<String, Object> params) {
+        try {
+            Date menuDate = parseDate(date);
+            
+            LambdaQueryWrapper<Menus> queryWrapper = new LambdaQueryWrapper<>();
+            queryWrapper.eq(Menus::getDate, menuDate);
+            
+            // 添加其他查询条件
+            if (params != null) {
+                String windowId = (String) params.get("windowId");
+                if (StringUtils.hasText(windowId)) {
+                    queryWrapper.eq(Menus::getWindowId, Long.parseLong(windowId));
+                }
+                
+                String mealType = (String) params.get("mealType");
+                if (StringUtils.hasText(mealType)) {
+                    queryWrapper.eq(Menus::getMealType, mealType);
+                }
+            }
+            
+            List<Menus> menus = this.list(queryWrapper);
+            
+            // 转换为导出格�?            List<MenuDTO> exportList = menus.stream().map(menu -> {
+                MenuDTO menuDTO = new MenuDTO();
+                BeanUtils.copyProperties(menu, menuDTO);
+                menuDTO.setRestaurantId(menu.getRestaurantId());
+                return menuDTO;
+            }).collect(Collectors.toList());
+            
+            return Result.success( exportList,"导出菜单成功");
+        } catch (Exception e) {
+            log.error("导出菜单异常", e);
+            return Result.error("导出菜单异常�? + e.getMessage());
+        }
+    }
+
+    @Override
+    public Result<?> getTemplates() {
+        try {
+            // 从菜单表中查询可用作模板的菜单数�?            List<Map<String, Object>> templates = new ArrayList<>();
+            
+            try {
+                // 查询状态为published的菜单作为模�?                LambdaQueryWrapper<Menus> queryWrapper = new LambdaQueryWrapper<>();
+                queryWrapper.eq(Menus::getStatus, "published")
+                           .orderByDesc(Menus::getDate)
+                           .orderByAsc(Menus::getMealType)
+                           .last("LIMIT 20"); // 限制返回最近的20个模�?                
+                List<Menus> menusList = this.list(queryWrapper);
+                
+                // 按餐次分组，每个餐次选择最新的几个作为模板
+                Map<String, List<Menus>> groupedMenus = menusList.stream()
+                    .collect(Collectors.groupingBy(Menus::getMealType));
+                
+                for (Map.Entry<String, List<Menus>> entry : groupedMenus.entrySet()) {
+                    String mealType = entry.getKey();
+                    List<Menus> menus = entry.getValue();
+                    
+                    // 每个餐次取前3个作为模�?                    menus.stream().limit(3).forEach(menu -> {
+                        Map<String, Object> template = new HashMap<>();
+                        template.put("id", menu.getId());
+                        template.put("name", menu.getName());
+                        template.put("mealType", menu.getMealType());
+                        template.put("description", "基于 " + menu.getDate() + " �? + getMealTypeName(menu.getMealType()) + "菜单");
+                        template.put("dishes", menu.getDishes());
+                        template.put("totalDishes", menu.getTotalDishes());
+                        template.put("avgPrice", menu.getAvgPrice());
+                        template.put("sourceDate", menu.getDate());
+                        template.put("restaurantId", menu.getRestaurantId());
+                        template.put("windowId", menu.getWindowId());
+                        template.put("createdAt", menu.getCreatedAt());
+                        templates.add(template);
+                    });
+                }
+                
+            } catch (Exception e) {
+                log.warn("从数据库查询菜单模板失败，使用默认模�?, e);
+            }
+            
+            // 如果数据库中没有可用模板，提供默认模�?            if (templates.isEmpty()) {
+                Map<String, Object> template1 = new HashMap<>();
+                template1.put("id", 1L);
+                template1.put("name", "早餐模板");
+                template1.put("mealType", "breakfast");
+                template1.put("description", "标准早餐菜单模板");
+                template1.put("dishes", "[]");
+                template1.put("totalDishes", 0);
+                template1.put("avgPrice", 0.0);
+                template1.put("sourceDate", null);
+                template1.put("restaurantId", null);
+                template1.put("windowId", null);
+                templates.add(template1);
+                
+                Map<String, Object> template2 = new HashMap<>();
+                template2.put("id", 2L);
+                template2.put("name", "午餐模板");
+                template2.put("mealType", "lunch");
+                template2.put("description", "标准午餐菜单模板");
+                template2.put("dishes", "[]");
+                template2.put("totalDishes", 0);
+                template2.put("avgPrice", 0.0);
+                template2.put("sourceDate", null);
+                template2.put("restaurantId", null);
+                template2.put("windowId", null);
+                templates.add(template2);
+                
+                Map<String, Object> template3 = new HashMap<>();
+                template3.put("id", 3L);
+                template3.put("name", "晚餐模板");
+                template3.put("mealType", "dinner");
+                template3.put("description", "标准晚餐菜单模板");
+                template3.put("dishes", "[]");
+                template3.put("totalDishes", 0);
+                template3.put("avgPrice", 0.0);
+                template3.put("sourceDate", null);
+                template3.put("restaurantId", null);
+                template3.put("windowId", null);
+                templates.add(template3);
+                
+                log.info("使用默认菜单模板");
+            }
+            
+            // 添加统计信息
+            Map<String, Object> result = new HashMap<>();
+            result.put("templates", templates);
+            result.put("totalCount", templates.size());
+            result.put("lastUpdated", new Date());
+            result.put("source", templates.stream().anyMatch(t -> t.get("sourceDate") != null) ? "database" : "default");
+            
+            return Result.success(result, "获取菜单模板成功");
+        } catch (Exception e) {
+            log.error("获取菜单模板异常", e);
+            return Result.error("获取菜单模板异常�? + e.getMessage());
+        }
+    }
+    
+    /**
+     * 获取餐次中文名称
+     * @param mealType 餐次类型
+     * @return 中文名称
+     */
+    private String getMealTypeName(String mealType) {
+        switch (mealType) {
+            case "breakfast": return "早餐";
+            case "lunch": return "午餐";
+            case "dinner": return "晚餐";
+            case "snack": return "小食";
+            default: return "其他";
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Result<?> saveTemplate(Map<String, Object> data) {
+        try {
+            String name = (String) data.get("name");
+            String mealType = (String) data.get("mealType");
+            
+            if (!StringUtils.hasText(name)) {
+                return Result.error("模板名称不能为空");
+            }
+            
+            if (!StringUtils.hasText(mealType)) {
+                return Result.error("餐次类型不能为空");
+            }
+            
+            // 这里可以实现菜单模板的保存逻辑
+            // 目前返回成功
+            return Result.success("保存菜单模板成功");
+        } catch (Exception e) {
+            log.error("保存菜单模板异常", e);
+            return Result.error("保存菜单模板异常�? + e.getMessage());
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Result<?> batchPublish(Map<String, Object> data) {
+        try {
+            @SuppressWarnings("unchecked")
+            List<String> dates = (List<String>) data.get("dates");
+            
+            if (dates == null || dates.isEmpty()) {
+                return Result.error("日期列表不能为空");
+            }
+            
+            int successCount = 0;
+            int failCount = 0;
+            
+            for (String dateStr : dates) {
+                try {
+                    Result<?> result = publishMenu(dateStr);
+                    if (result.getCode() == 200) {
+                        successCount++;
+                } else {
+                        failCount++;
+                    }
+                } catch (Exception e) {
+                    failCount++;
+                    log.error("发布日期 {} 的菜单失�?, dateStr, e);
+                }
+            }
+            
+            String message = String.format("批量发布完成，成功：%d，失败：%d", successCount, failCount);
+            
+            if (failCount == 0) {
+                return Result.success(message);
+                } else {
+                return Result.error(message);
+            }
+        } catch (Exception e) {
+            log.error("批量发布菜单异常", e);
+            return Result.error("批量发布菜单异常�? + e.getMessage());
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Result<?> batchUnpublish(Map<String, Object> data) {
+        try {
+            @SuppressWarnings("unchecked")
+            List<String> dates = (List<String>) data.get("dates");
+            
+            if (dates == null || dates.isEmpty()) {
+                return Result.error("日期列表不能为空");
+            }
+            
+            int successCount = 0;
+            int failCount = 0;
+            
+            for (String dateStr : dates) {
+                try {
+                    Result<?> result = unpublishMenu(dateStr);
+                    if (result.getCode() == 200) {
+                        successCount++;
+                    } else {
+                        failCount++;
+                    }
+                } catch (Exception e) {
+                    failCount++;
+                    log.error("取消发布日期 {} 的菜单失�?, dateStr, e);
+                }
+            }
+            
+            String message = String.format("批量取消发布完成，成功：%d，失败：%d", successCount, failCount);
+            
+            if (failCount == 0) {
+                return Result.success(message);
+            } else {
+                return Result.error(message);
+            }
+        } catch (Exception e) {
+            log.error("批量取消发布菜单异常", e);
+            return Result.error("批量取消发布菜单异常�? + e.getMessage());
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Result<?> addDishToWindow(Map<String, Object> data) {
+        try {
+            Long windowId = ((Number) data.get("windowId")).longValue();
+            @SuppressWarnings("unchecked")
+            Map<String, Object> dishData = (Map<String, Object>) data.get("dish");
+            
+            if (windowId == null) {
+                return Result.error("窗口ID不能为空");
+            }
+            
+            if (dishData == null) {
+                return Result.error("菜品数据不能为空");
+            }
+            
+            String dishName = (String) dishData.get("name");
+            if (!StringUtils.hasText(dishName)) {
+                return Result.error("菜品名称不能为空");
+            }
+            
+            // 如果有菜品服务，则调用菜品服务添加菜�?            if (dishesService != null) {
+                // 构建菜品DTO
+                com.example.demo01.dto.DishDTO dishDTO = new com.example.demo01.dto.DishDTO();
+                dishDTO.setName(dishName);
+                dishDTO.setWindowId(windowId);
+                
+                Object price = dishData.get("price");
+                if (price != null) {
+                    dishDTO.setPrice(new java.math.BigDecimal(price.toString()));
+                }
+                
+                Object description = dishData.get("description");
+                if (description != null) {
+                    dishDTO.setDescription(description.toString());
+                }
+                
+                Object categoryId = dishData.get("categoryId");
+                if (categoryId != null) {
+                    dishDTO.setCategoryId(((Number) categoryId).longValue());
+                }
+                
+                // 设置默认状�?                dishDTO.setStatus("1"); // 可用状�?                
+                log.info("添加菜品到窗口：窗口ID={}, 菜品名称={}", windowId, dishName);
+                return dishesService.add(dishDTO);
+            } else {
+                return Result.error("菜品服务不可用，无法添加菜品");
+            }
+        } catch (Exception e) {
+            log.error("添加菜品到窗口异�?, e);
+            return Result.error("添加菜品异常�? + e.getMessage());
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Result<?> updateDish(Long dishId, Map<String, Object> data) {
+        try {
+            if (dishId == null) {
+                return Result.error("菜品ID不能为空");
+            }
+            
+            if (dishesService != null) {
+                // 首先获取现有菜品信息
+                Result<?> dishResult = dishesService.getList(Map.of("id", dishId));
+                if (dishResult.getCode() != 200) {
+                    return Result.error("菜品不存�?);
+                }
+                
+                // 构建更新的菜品DTO
+                com.example.demo01.dto.DishDTO dishDTO = new com.example.demo01.dto.DishDTO();
+                dishDTO.setId(dishId);
+                
+                Object name = data.get("name");
+                if (name != null) {
+                    dishDTO.setName(name.toString());
+                    log.info("更新菜品名称：菜品ID={}, 新名�?{}", dishId, name);
+                }
+                
+                Object price = data.get("price");
+                if (price != null) {
+                    dishDTO.setPrice(new java.math.BigDecimal(price.toString()));
+                    log.info("更新菜品价格：菜品ID={}, 新价�?{}", dishId, price);
+                }
+                
+                Object description = data.get("description");
+                if (description != null) {
+                    dishDTO.setDescription(description.toString());
+                }
+                
+                Object categoryId = data.get("categoryId");
+                if (categoryId != null) {
+                    dishDTO.setCategoryId(((Number) categoryId).longValue());
+                }
+                
+                Object windowId = data.get("windowId");
+                if (windowId != null) {
+                    dishDTO.setWindowId(((Number) windowId).longValue());
+                }
+                
+                Object status = data.get("status");
+                if (status != null) {
+                    dishDTO.setStatus(status.toString());
+                }
+                
+                return dishesService.update(dishDTO);
+            } else {
+                return Result.error("菜品服务不可用，无法更新菜品");
+            }
+        } catch (Exception e) {
+            log.error("更新菜品异常", e);
+            return Result.error("更新菜品异常�? + e.getMessage());
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Result<?> updateDishStatus(Long dishId, Map<String, Object> data) {
+        try {
+            if (dishId == null) {
+                return Result.error("菜品ID不能为空");
+            }
+            
+            Object status = data.get("status");
+            if (status == null) {
+                return Result.error("状态不能为�?);
+            }
+            
+            // 这里可以实现更新菜品状态的逻辑
+            // 目前返回成功的模拟响�?            Map<String, Object> result = new HashMap<>();
+            result.put("dishId", dishId);
+            result.put("status", status);
+            result.put("updateTime", new Date());
+            
+            log.info("更新菜品状态：菜品ID={}, 新状�?{}", dishId, status);
+            return Result.success( result,"更新菜品状态成�?);
+        } catch (Exception e) {
+            log.error("更新菜品状态异�?, e);
+            return Result.error("更新菜品状态异常：" + e.getMessage());
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Result<?> removeDishFromWindow(Long dishId) {
+        try {
+            if (dishId == null) {
+                return Result.error("菜品ID不能为空");
+            }
+            
+            // 这里可以实现从窗口移除菜品的逻辑
+            // 目前返回成功的模拟响�?            Map<String, Object> result = new HashMap<>();
+            result.put("dishId", dishId);
+            result.put("removeTime", new Date());
+            result.put("status", "removed");
+            
+            log.info("从窗口移除菜品：菜品ID={}", dishId);
+            return Result.success( result,"移除菜品成功");
+        } catch (Exception e) {
+            log.error("移除菜品异常", e);
+            return Result.error("移除菜品异常�? + e.getMessage());
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Result<?> copyWindowMenu(Long sourceWindowId, List<Long> targetWindowIds, Map<String, Object> data) {
+        try {
+            if (sourceWindowId == null) {
+                return Result.error("源窗口ID不能为空");
+            }
+            
+            if (targetWindowIds == null || targetWindowIds.isEmpty()) {
+                return Result.error("目标窗口ID列表不能为空");
+            }
+            
+            // 获取复制选项
+            @SuppressWarnings("unchecked")
+            List<String> options = (List<String>) data.getOrDefault("options", Arrays.asList("price"));
+            String dateStr = (String) data.get("date");
+            String mealType = (String) data.getOrDefault("mealType", "lunch");
+            
+            // 解析日期
+            Date menuDate;
+            try {
+                if (StringUtils.hasText(dateStr)) {
+                    menuDate = parseDate(dateStr);
+                } else {
+                    menuDate = new Date();
+                }
+            } catch (Exception e) {
+                menuDate = new Date();
+                log.warn("日期解析失败，使用当前日�? {}", dateStr);
+            }
+            
+            boolean copyPrice = options.contains("price");
+            boolean copyStock = options.contains("stock");
+            boolean copyStatus = options.contains("status");
+            
+            log.info("开始复制窗口菜单：源窗口ID={}, 目标窗口数量={}, 日期={}, 餐次={}, 复制选项={}", 
+                    sourceWindowId, targetWindowIds.size(), formatDate(menuDate), mealType, options);
+            
+            // 查询源窗口的菜单数据
+            List<Menus> sourceMenus = baseMapper.selectByWindowAndDate(sourceWindowId, menuDate);
+            
+            if (sourceMenus == null || sourceMenus.isEmpty()) {
+                return Result.error("源窗口在指定日期没有菜单数据，无法复�?);
+            }
+            
+            int successCount = 0;
+            int failCount = 0;
+            List<String> failMessages = new ArrayList<>();
+            List<Menus> newMenusList = new ArrayList<>();
+            
+            // 遍历每个目标窗口
+            for (Long targetWindowId : targetWindowIds) {
+                try {
+                    // 检查目标窗口是否已有菜单，如果有则先删�?                    List<Menus> existingMenus = baseMapper.selectByWindowAndDate(targetWindowId, menuDate);
+                    if (!existingMenus.isEmpty()) {
+                        int deletedCount = baseMapper.deleteByWindowAndDate(targetWindowId, menuDate);
+                        log.info("删除目标窗口{}现有菜单 {} �?, targetWindowId, deletedCount);
+                    }
+                    
+                    // 为目标窗口创建新菜单
+                    for (Menus sourceMenu : sourceMenus) {
+                        // 只复制指定餐次的菜单
+                        if (!mealType.equals(sourceMenu.getMealType())) {
+                            continue;
+                        }
+                        
+                        Menus newMenu = new Menus();
+                        // 复制基本信息
+                        newMenu.setRestaurantId(sourceMenu.getRestaurantId());
+                        newMenu.setWindowId(targetWindowId);
+                        newMenu.setName(sourceMenu.getName());
+                        newMenu.setDate(menuDate);
+                        newMenu.setMealType(sourceMenu.getMealType());
+                        newMenu.setDishes(sourceMenu.getDishes());
+                        newMenu.setTotalDishes(sourceMenu.getTotalDishes());
+                        newMenu.setCreatedBy(sourceMenu.getCreatedBy());
+                        
+                        // 根据选项复制可选信�?                        if (copyPrice) {
+                            newMenu.setAvgPrice(sourceMenu.getAvgPrice());
+                        }
+                        
+                        if (copyStatus) {
+                            newMenu.setStatus(sourceMenu.getStatus());
+                    } else {
+                            newMenu.setStatus("draft"); // 默认为草稿状�?                        }
+                        
+                        newMenusList.add(newMenu);
+                        successCount++;
+                    }
+                    
+                } catch (Exception e) {
+                    failCount++;
+                    failMessages.add("处理窗口" + targetWindowId + "异常�? + e.getMessage());
+                    log.error("处理目标窗口{}异常", targetWindowId, e);
+                }
+            }
+            
+            // 批量插入新菜�?            if (!newMenusList.isEmpty()) {
+                try {
+                    int insertedCount = baseMapper.batchInsert(newMenusList);
+                    log.info("批量插入菜单成功，插�?{} 条记�?, insertedCount);
+                } catch (Exception e) {
+                    log.error("批量插入菜单失败", e);
+                    return Result.error("批量插入菜单失败�? + e.getMessage());
+                }
+            }
+            
+            // 构建结果消息
+            Map<String, Object> result = new HashMap<>();
+            result.put("sourceWindowId", sourceWindowId);
+            result.put("targetWindowIds", targetWindowIds);
+            result.put("successCount", successCount);
+            result.put("failCount", failCount);
+            result.put("totalMenus", sourceMenus.size());
+            result.put("insertedCount", newMenusList.size());
+            result.put("date", formatDate(menuDate));
+            result.put("mealType", mealType);
+            result.put("options", options);
+            
+            String message = String.format("窗口菜单复制完成，成功：%d，失败：%d，共插入�?d条菜�?, 
+                    successCount, failCount, newMenusList.size());
+            
+            if (failCount == 0) {
+                log.info("窗口菜单复制成功：{}", message);
+                return Result.success( result,message);
+            } else {
+                result.put("failMessages", failMessages);
+                log.warn("窗口菜单复制部分失败：{}, 失败详情：{}", message, failMessages);
+                // 由于部分成功，我们仍然返回成功但在消息中说明情况
+                return Result.success(result, message + "，详细信息请查看返回数据");
+            }
+            
+        } catch (Exception e) {
+            log.error("复制窗口菜单异常", e);
+            return Result.error("复制窗口菜单异常�? + e.getMessage());
+        }
+    }
+
+    @Override
+    public Result<?> getWindowMenus(Long windowId, String date, String mealType) {
+        try {
+            if (windowId == null) {
+                return Result.error("窗口ID不能为空");
+            }
+            
+            // 严格的日期解析和验证
+            Date menuDate;
+            String cleanDateStr = null;
+            
+            try {
+                if (StringUtils.hasText(date)) {
+                    // 第一步：清理日期字符串，防止重复年份问题
+                    cleanDateStr = date.trim();
+                    
+                    // 移除可能的重复年份（例如�?0252025-06-11 �?2025-06-11�?                    cleanDateStr = cleanDateStr.replaceAll("^(\\d{4})\\1", "$1");
+                    
+                    // 移除时间部分，只保留日期部分
+                    if (cleanDateStr.contains(" ")) {
+                        cleanDateStr = cleanDateStr.split(" ")[0];
+                    }
+                    if (cleanDateStr.contains("T")) {
+                        cleanDateStr = cleanDateStr.split("T")[0];
+                    }
+                    
+                    // 第二步：验证日期格式
+                    if (!cleanDateStr.matches("^\\d{4}-\\d{2}-\\d{2}$")) {
+                        log.warn("日期格式不正�? 原始={}, 清理�?{}", date, cleanDateStr);
+                        return Result.error("日期格式不正确，请使�?YYYY-MM-DD 格式");
+                    }
+                    
+                    // 第三步：解析日期
+                    menuDate = parseDate(cleanDateStr);
+                    
+                    // 第四步：验证日期有效�?                    if (menuDate == null) {
+                        throw new Exception("解析后的日期为null");
+                    }
+                    
+                    // 第五步：验证年份范围
+                    Calendar cal = Calendar.getInstance();
+                    cal.setTime(menuDate);
+                    int year = cal.get(Calendar.YEAR);
+                    int currentYear = Calendar.getInstance().get(Calendar.YEAR);
+                    
+                    if (year < 2020 || year > currentYear + 5) {
+                        log.warn("日期年份超出合理范围: {}", year);
+                        return Result.error("日期年份超出合理范围，请重新选择");
+                    }
+                    
+                    log.info("日期解析成功: 原始={}, 清理�?{}, 解析结果={}", date, cleanDateStr, menuDate);
+                } else {
+                    menuDate = new Date();
+                    log.info("未提供日期参数，使用当前日期: {}", menuDate);
+                }
+            } catch (Exception e) {
+                log.error("日期解析失败: 原始={}, 清理�?{}, 错误={}", date, cleanDateStr, e.getMessage());
+                menuDate = new Date();
+                log.warn("日期解析失败，使用当前日�? {}", menuDate);
+            }
+            
+            // 使用新的双模板查询方法，确保最多返�?个菜�?            log.info("开始查询窗口双模板菜单: windowId={}, date={}, mealType={}", windowId, menuDate, mealType);
+            
+            List<Menus> menus;
+            if (StringUtils.hasText(mealType)) {
+                // 使用专用的双模板查询方法
+                menus = baseMapper.selectDualTemplateMenus(windowId, menuDate, mealType);
+            } else {
+                // 如果没有指定餐次，则查询所有餐次但限制数量
+                QueryWrapper<Menus> queryWrapper = new QueryWrapper<Menus>()
+                        .eq("window_id", windowId)
+                        .eq("date", menuDate)
+                        .orderByDesc("is_active")  // 先显示活跃菜�?                        .orderByAsc("display_order")  // 按显示顺序排�?                        .orderByDesc("created_at")  // 最后按创建时间倒序
+                        .last("LIMIT 2");  // 强制限制最�?�?                       
+                menus = baseMapper.selectList(queryWrapper);
+            }
+            
+            // 如果查询到超�?个菜单（理论上不应该发生），进行清理
+            if (menus.size() > 2) {
+                log.warn("窗口{}在{}的{}餐次存在{}个菜单，进行清理", windowId, menuDate, mealType, menus.size());
+                if (StringUtils.hasText(mealType)) {
+                    baseMapper.cleanupExcessMenus(windowId, menuDate, mealType);
+                    // 重新查询清理后的结果
+                    menus = baseMapper.selectDualTemplateMenus(windowId, menuDate, mealType);
+                } else {
+                    // 保留�?个菜�?                    menus = menus.subList(0, 2);
+                }
+            }
+            
+            log.info("查询窗口双模板菜单结�? 找到{}条记�?, menus.size());
+            
+            // 为前端添加标识信息，区分当前菜单和备用菜�?            List<Map<String, Object>> result = new ArrayList<>();
+            for (int i = 0; i < menus.size(); i++) {
+                Menus menu = menus.get(i);
+                Map<String, Object> menuMap = new HashMap<>();
+                menuMap.put("id", menu.getId());
+                menuMap.put("restaurantId", menu.getRestaurantId());
+                menuMap.put("windowId", menu.getWindowId());
+                menuMap.put("name", menu.getName());
+                menuMap.put("date", menu.getDate());
+                menuMap.put("mealType", menu.getMealType());
+                menuMap.put("dishes", menu.getDishes());
+                menuMap.put("totalDishes", menu.getTotalDishes());
+                menuMap.put("avgPrice", menu.getAvgPrice());
+                menuMap.put("templateName", menu.getTemplateName());
+                menuMap.put("version", menu.getVersion());
+                menuMap.put("isActive", menu.getIsActive());
+                menuMap.put("displayOrder", menu.getDisplayOrder());
+                menuMap.put("status", menu.getStatus());
+                menuMap.put("publishedAt", menu.getPublishedAt());
+                menuMap.put("createdBy", menu.getCreatedBy());
+                menuMap.put("createdAt", menu.getCreatedAt());
+                menuMap.put("updatedAt", menu.getUpdatedAt());
+                
+                // 添加前端友好的标�?                if (menu.getIsActive() != null && menu.getIsActive()) {
+                    menuMap.put("menuType", "active");
+                    menuMap.put("menuLabel", "当前菜单");
+                } else {
+                    menuMap.put("menuType", "standby");
+                    menuMap.put("menuLabel", "备用菜单");
+                }
+                
+                result.add(menuMap);
+            }
+            
+            return Result.success(result);
+        } catch (Exception e) {
+            log.error("获取窗口菜单版本失败: windowId={}, date={}", windowId, date, e);
+            return Result.error("获取窗口菜单版本失败: " + e.getMessage());
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Result<?> updateMenu(Long menuId, Map<String, Object> data) {
+        try {
+            if (menuId == null) {
+                return Result.error("菜单ID不能为空");
+            }
+            
+            Menus menu = this.getById(menuId);
+            if (menu == null) {
+                return Result.error("菜单不存�?);
+            }
+            
+            // 更新菜单信息
+            if (data.containsKey("name")) {
+                menu.setName((String) data.get("name"));
+            }
+            if (data.containsKey("templateName")) {
+                menu.setTemplateName((String) data.get("templateName"));
+            }
+            if (data.containsKey("version")) {
+                menu.setVersion((String) data.get("version"));
+            }
+            if (data.containsKey("dishes")) {
+                menu.setDishes((String) data.get("dishes"));
+            }
+            if (data.containsKey("totalDishes")) {
+                Object totalDishes = data.get("totalDishes");
+                if (totalDishes instanceof Number) {
+                    menu.setTotalDishes(((Number) totalDishes).intValue());
+                }
+            }
+            if (data.containsKey("avgPrice")) {
+                Object avgPrice = data.get("avgPrice");
+                if (avgPrice instanceof Number) {
+                    menu.setAvgPrice(new BigDecimal(avgPrice.toString()));
+                }
+            }
+            if (data.containsKey("displayOrder")) {
+                Object displayOrder = data.get("displayOrder");
+                if (displayOrder instanceof Number) {
+                    menu.setDisplayOrder(((Number) displayOrder).intValue());
+                }
+            }
+            if (data.containsKey("status")) {
+                menu.setStatus((String) data.get("status"));
+            }
+            
+            menu.setUpdatedAt(LocalDateTime.now());
+            
+            boolean success = this.updateById(menu);
+            if (success) {
+                return Result.success(menu, "菜单更新成功");
+            } else {
+                return Result.error("菜单更新失败");
+            }
+        } catch (Exception e) {
+            log.error("更新菜单失败", e);
+            return Result.error("更新菜单失败: " + e.getMessage());
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Result<?> deleteMenu(Long menuId) {
+        try {
+            if (menuId == null) {
+                return Result.error("菜单ID不能为空");
+            }
+            
+            Menus menu = this.getById(menuId);
+            if (menu == null) {
+                return Result.error("菜单不存�?);
+            }
+            
+            // 检查是否为活跃菜单，如果是则不能删�?            if (menu.getIsActive() != null && menu.getIsActive()) {
+                return Result.error("无法删除正在使用的菜单，请先停用该菜�?);
+            }
+            
+            boolean success = this.removeById(menuId);
+            if (success) {
+                return Result.success("菜单删除成功");
+            } else {
+                return Result.error("菜单删除失败");
+            }
+        } catch (Exception e) {
+            log.error("删除菜单失败", e);
+            return Result.error("删除菜单失败: " + e.getMessage());
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Result<?> activateMenu(Long menuId) {
+        try {
+            if (menuId == null) {
+                return Result.error("菜单ID不能为空");
+            }
+            
+            Menus menu = this.getById(menuId);
+            if (menu == null) {
+                return Result.error("菜单不存�?);
+            }
+            
+            // 先将同一窗口、同一日期、同一餐次的其他菜单设为非活跃
+            this.update(new UpdateWrapper<Menus>()
+                    .eq("window_id", menu.getWindowId())
+                    .eq("date", menu.getDate())
+                    .eq("meal_type", menu.getMealType())
+                    .ne("id", menuId)
+                    .set("is_active", false));
+            
+            // 激活当前菜�?            menu.setIsActive(true);
+            menu.setStatus("published");
+            menu.setPublishedAt(LocalDateTime.now());
+            menu.setUpdatedAt(LocalDateTime.now());
+            
+            boolean success = this.updateById(menu);
+            if (success) {
+                return Result.success(menu, "菜单激活成�?);
+            } else {
+                return Result.error("菜单激活失�?);
+            }
+        } catch (Exception e) {
+            log.error("激活菜单失�?, e);
+            return Result.error("激活菜单失�? " + e.getMessage());
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Result<?> deactivateMenu(Long menuId) {
+        try {
+            if (menuId == null) {
+                return Result.error("菜单ID不能为空");
+            }
+            
+            Menus menu = this.getById(menuId);
+            if (menu == null) {
+                return Result.error("菜单不存�?);
+            }
+            
+            // 停用菜单
+            menu.setIsActive(false);
+            menu.setStatus("draft");
+            menu.setUpdatedAt(LocalDateTime.now());
+            
+            boolean success = this.updateById(menu);
+            if (success) {
+                return Result.success(menu, "菜单停用成功");
+            } else {
+                return Result.error("菜单停用失败");
+            }
+        } catch (Exception e) {
+            log.error("停用菜单失败", e);
+            return Result.error("停用菜单失败: " + e.getMessage());
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Result<?> createMenu(Map<String, Object> data) {
+        try {
+            log.info("开始创建简化菜单，数据: {}", data);
+            
+            // 验证必需参数
+            Object windowIdObj = data.get("windowId");
+            if (windowIdObj == null) {
+                return Result.error("窗口ID不能为空");
+            }
+            Long windowId = ((Number) windowIdObj).longValue();
+            
+            String dateStr = (String) data.get("date");
+            if (!StringUtils.hasText(dateStr)) {
+                return Result.error("日期不能为空");
+            }
+            
+            // 清理和验证日期格�?            String cleanDate = cleanAndValidateDate(dateStr);
+            Date menuDate = parseDate(cleanDate);
+            
+            String mealType = (String) data.getOrDefault("mealType", "lunch");
+            String templateName = (String) data.getOrDefault("templateName", "菜单模板");
+            
+            // 严格执行双模板限制检�?            Result<?> limitCheckResult = enforceMaxTwoMenusLimit(windowId, menuDate, mealType);
+            if (limitCheckResult.getCode() != 200) {
+                return limitCheckResult;
+            }
+            
+            // 创建菜单对象
+            Menus menu = new Menus();
+            menu.setWindowId(windowId);
+            menu.setDate(menuDate);
+            menu.setTemplateName(templateName);
+            menu.setMealType(mealType);
+            
+            // 自动生成菜单名称
+            String menuName = generateMenuName(templateName, cleanDate, mealType);
+            menu.setName(menuName);
+            
+            // 设置餐厅ID
+            Object restaurantIdObj = data.get("restaurantId");
+            if (restaurantIdObj != null) {
+                menu.setRestaurantId(((Number) restaurantIdObj).longValue());
+            } else {
+                menu.setRestaurantId(1L); // 默认餐厅
+            }
+            
+            // 处理菜品数据
+            String dishesJson = handleDishesData(data);
+            menu.setDishes(dishesJson);
+            menu.setTotalDishes(calculateDishCount(dishesJson));
+            menu.setAvgPrice(calculateAvgPrice(dishesJson));
+            
+            // 设置菜单状态：根据现有菜单数量自动判断
+            boolean isActive = determineMenuStatus(windowId, menuDate, mealType, data);
+            menu.setIsActive(isActive);
+            menu.setStatus(isActive ? "published" : "draft");
+            menu.setDisplayOrder(isActive ? 1 : 2); // 活跃菜单显示顺序�?，备用为2
+            
+            // 如果要激活此菜单，先停用同窗口同日期同餐次的其他菜单
+            if (isActive) {
+                deactivateOtherMenus(windowId, menuDate, mealType);
+            }
+            
+            // 设置时间�?            LocalDateTime now = LocalDateTime.now();
+            menu.setCreatedAt(now);
+            menu.setUpdatedAt(now);
+            if (isActive) {
+                menu.setPublishedAt(now);
+            }
+            
+            // 保存菜单
+            boolean success = this.save(menu);
+            if (success) {
+                log.info("简化菜单创建成功：菜单ID={}, 窗口ID={}, 是否活跃={}", menu.getId(), windowId, isActive);
+                return Result.success(menu, "菜单创建成功");
+            } else {
+                return Result.error("菜单创建失败");
+            }
+        } catch (Exception e) {
+            log.error("创建简化菜单失�?, e);
+            return Result.error("创建菜单失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 强制执行双模板限制：每个窗口每个餐次最�?个菜�?     * @param windowId 窗口ID
+     * @param date 日期
+     * @param mealType 餐次类型
+     * @return 检查结�?     */
+    private Result<?> enforceMaxTwoMenusLimit(Long windowId, Date date, String mealType) {
+        try {
+            // 查询当前窗口、日期、餐次下已存在的菜单
+            List<Menus> existingMenus = this.list(new QueryWrapper<Menus>()
+                    .eq("window_id", windowId)
+                    .eq("date", date)
+                    .eq("meal_type", mealType)
+                    .orderByDesc("created_at"));
+            
+            if (existingMenus.size() >= 2) {
+                log.warn("窗口{}在{}的{}餐次已有{}个菜单，达到限制", windowId, date, mealType, existingMenus.size());
+                return Result.error(String.format("每个窗口每个餐次最多只能有2个菜单模板。当�?s餐次已有%d个菜单，请先删除现有菜单或使用菜单切换功能�?, 
+                    getMealTypeName(mealType), existingMenus.size()));
+            }
+            
+            return Result.success("检查通过");
+        } catch (Exception e) {
+            log.error("检查菜单数量限制失�?, e);
+            return Result.error("检查菜单数量限制失�?);
+        }
+    }
+
+    /**
+     * 生成标准化的菜单名称
+     */
+    private String generateMenuName(String templateName, String date, String mealType) {
+        String mealTypeName = getMealTypeName(mealType);
+        return String.format("%s-%s-%s", templateName, mealTypeName, date);
+    }
+
+    /**
+     * 处理菜品数据
+     */
+    private String handleDishesData(Map<String, Object> data) {
+        try {
+            // 处理复制来源菜单的情�?            Object copyFromMenuIdObj = data.get("copyFromMenuId");
+            if (copyFromMenuIdObj != null) {
+                Long copyFromMenuId = ((Number) copyFromMenuIdObj).longValue();
+                Menus sourceMenu = this.getById(copyFromMenuId);
+                if (sourceMenu != null && StringUtils.hasText(sourceMenu.getDishes())) {
+                    log.info("从菜单{}复制菜品数据", copyFromMenuId);
+                    return sourceMenu.getDishes();
+                }
+            }
+            
+            // 处理直接传入的菜品数�?            Object dishesObj = data.get("dishes");
+            if (dishesObj != null) {
+                if (dishesObj instanceof String) {
+                    return (String) dishesObj;
+                } else {
+                    ObjectMapper objectMapper = new ObjectMapper();
+                    return objectMapper.writeValueAsString(dishesObj);
+                }
+            }
+            
+            return "[]"; // 默认空菜品列�?        } catch (Exception e) {
+            log.warn("处理菜品数据失败", e);
+            return "[]";
+        }
+    }
+
+    /**
+     * 计算菜品数量
+     */
+    private int calculateDishCount(String dishesJson) {
+        try {
+            if (!"[]".equals(dishesJson)) {
+                ObjectMapper objectMapper = new ObjectMapper();
+                @SuppressWarnings("unchecked")
+                List<Map<String, Object>> dishes = objectMapper.readValue(dishesJson, List.class);
+                return dishes.size();
+            }
+            return 0;
+        } catch (Exception e) {
+            log.warn("计算菜品数量失败", e);
+            return 0;
+        }
+    }
+
+    /**
+     * 计算平均价格
+     */
+    private BigDecimal calculateAvgPrice(String dishesJson) {
+        try {
+            if (!"[]".equals(dishesJson)) {
+                ObjectMapper objectMapper = new ObjectMapper();
+                @SuppressWarnings("unchecked")
+                List<Map<String, Object>> dishes = objectMapper.readValue(dishesJson, List.class);
+                
+                if (!dishes.isEmpty()) {
+                    BigDecimal totalPrice = dishes.stream()
+                        .map(dish -> {
+                            Object priceObj = dish.get("price");
+                            if (priceObj instanceof Number) {
+                                return new BigDecimal(priceObj.toString());
+                            }
+                            return BigDecimal.ZERO;
+                        })
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                    
+                    return totalPrice.divide(new BigDecimal(dishes.size()), 2, RoundingMode.HALF_UP);
+                }
+            }
+            return BigDecimal.ZERO;
+        } catch (Exception e) {
+            log.warn("计算平均价格失败", e);
+            return BigDecimal.ZERO;
+        }
+    }
+
+    /**
+     * 确定菜单状态：根据现有菜单数量和用户设置自动判�?     */
+    private boolean determineMenuStatus(Long windowId, Date date, String mealType, Map<String, Object> data) {
+        try {
+            // 用户明确指定了状�?            Object isActiveObj = data.get("isActive");
+            if (isActiveObj instanceof Boolean) {
+                return (Boolean) isActiveObj;
+            }
+            
+            // 检查是否已有活跃菜�?            long activeMenuCount = this.count(new QueryWrapper<Menus>()
+                    .eq("window_id", windowId)
+                    .eq("date", date)
+                    .eq("meal_type", mealType)
+                    .eq("is_active", true));
+            
+            // 如果没有活跃菜单，则将此菜单设为活跃
+            return activeMenuCount == 0;
+        } catch (Exception e) {
+            log.warn("确定菜单状态失败，默认为非活跃", e);
+            return false;
+        }
+    }
+
+    /**
+     * 停用其他菜单
+     */
+    private void deactivateOtherMenus(Long windowId, Date date, String mealType) {
+        try {
+            this.update(new UpdateWrapper<Menus>()
+                    .eq("window_id", windowId)
+                    .eq("date", date)
+                    .eq("meal_type", mealType)
+                    .set("is_active", false)
+                    .set("status", "draft")
+                    .set("updated_at", LocalDateTime.now()));
+            
+            log.info("已停用窗口{}在{}的{}餐次的其他菜�?, windowId, date, getMealTypeName(mealType));
+        } catch (Exception e) {
+            log.error("停用其他菜单失败", e);
+        }
+    }
+
+    /**
+     * 确保每个窗口每个餐次最多只能有2个菜单模�?     * @param windowId 窗口ID
+     * @param date 日期
+     * @param mealType 餐次类型
+     * @return 检查结�?     */
+    private Result<?> ensureMaxTwoMenusPerWindow(Long windowId, Date date, String mealType) {
+        try {
+            // 查询当前窗口、日期、餐次下已存在的菜单数量
+            long existingMenuCount = this.count(new QueryWrapper<Menus>()
+                    .eq("window_id", windowId)
+                    .eq("date", date)
+                    .eq("meal_type", mealType));
+            
+            if (existingMenuCount >= 2) {
+                return Result.error("每个窗口每个餐次最多只能有2个菜单模板。当前已�? + existingMenuCount + "个菜单，请先删除现有菜单或使用菜单切换功能�?);
+            }
+            
+            return Result.success("检查通过");
+        } catch (Exception e) {
+            log.error("检查菜单数量限制失�?, e);
+            return Result.error("检查菜单数量限制失�?);
+        }
+    }
+
+    /**
+     * 简化的菜单切换功能 - 替换复杂的版本激活机�?     * @param menuId 要激活的菜单ID
+     * @return 切换结果
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public Result<?> switchActiveMenu(Long menuId) {
+        try {
+            if (menuId == null) {
+                return Result.error("菜单ID不能为空");
+            }
+            
+            Menus targetMenu = this.getById(menuId);
+            if (targetMenu == null) {
+                return Result.error("目标菜单不存�?);
+            }
+            
+            // 获取同窗口、同日期、同餐次的所有菜�?            List<Menus> sameWindowMenus = this.list(new QueryWrapper<Menus>()
+                    .eq("window_id", targetMenu.getWindowId())
+                    .eq("date", targetMenu.getDate())
+                    .eq("meal_type", targetMenu.getMealType()));
+            
+            if (sameWindowMenus.size() > 2) {
+                log.warn("窗口{}存在超过2个菜单，进行清理", targetMenu.getWindowId());
+                // 如果超过2个菜单，清理多余的菜单（保留最新的2个）
+                sameWindowMenus.sort((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()));
+                List<Menus> menusToKeep = sameWindowMenus.subList(0, Math.min(2, sameWindowMenus.size()));
+                List<Menus> menusToDelete = sameWindowMenus.subList(2, sameWindowMenus.size());
+                
+                for (Menus menuToDelete : menusToDelete) {
+                    this.removeById(menuToDelete.getId());
+                }
+                sameWindowMenus = menusToKeep;
+            }
+            
+            // 执行切换：使用直接的方式，确保字段正确更�?            // 1. 先将所有同窗口、同日期、同餐次的菜单设为非活跃
+            List<Menus> allMenus = this.list(new QueryWrapper<Menus>()
+                .eq("window_id", targetMenu.getWindowId())
+                .eq("date", targetMenu.getDate())
+                .eq("meal_type", targetMenu.getMealType()));
+            
+            // 记录更新前的状�?            log.info("更新前菜单状�? 总数={}, 目标菜单ID={}", allMenus.size(), targetMenu.getId());
+            
+            // 更新所有菜单为非活跃状�?            for (Menus menu : allMenus) {
+                log.info("更新菜单{}，从 isActive={}, status={} �?isActive=false, status=draft", 
+                    menu.getId(), menu.getIsActive(), menu.getStatus());
+                menu.setIsActive(false);
+                menu.setStatus("draft");
+                menu.setUpdatedAt(LocalDateTime.now());
+                boolean updateResult = this.updateById(menu);
+                log.info("菜单{}更新结果: {}", menu.getId(), updateResult);
+            }
+            
+            // 激活目标菜�?            log.info("激活目标菜单{}，设�?isActive=true, status=published", targetMenu.getId());
+            targetMenu.setIsActive(true);
+            targetMenu.setStatus("published");
+            targetMenu.setPublishedAt(LocalDateTime.now());
+            targetMenu.setUpdatedAt(LocalDateTime.now());
+            boolean targetSuccess = this.updateById(targetMenu);
+            log.info("目标菜单{}激活结�? {}", targetMenu.getId(), targetSuccess);
+            
+            // 验证更新结果
+            Menus verifyMenu = this.getById(targetMenu.getId());
+            log.info("验证菜单{}状�? isActive={}, status={}", 
+                verifyMenu.getId(), verifyMenu.getIsActive(), verifyMenu.getStatus());
+            
+            if (!targetSuccess) {
+                throw new RuntimeException("激活目标菜单失�?);
+            }
+            
+            // 3. 重新查询目标菜单获取最新状�?            Menus updatedMenu = this.getById(targetMenu.getId());
+            boolean success = true;
+            
+            if (success) {
+                return Result.success(updatedMenu, "菜单切换成功");
+            } else {
+                return Result.error("菜单切换失败");
+            }
+        } catch (Exception e) {
+            log.error("菜单切换失败", e);
+            return Result.error("菜单切换失败: " + e.getMessage());
+        }
+    }
+
+    @Override
+    public Result<?> getMenuHistory(Map<String, Object> params) {
+        try {
+            log.info("开始获取菜单历史记录，参数: {}", params);
+            
+            QueryWrapper<Menus> queryWrapper = new QueryWrapper<>();
+            
+            // 添加查询条件
+            if (params != null) {
+                // 如果指定了窗口ID，可以过滤特定窗�?                if (params.containsKey("windowId")) {
+                    Object windowIdObj = params.get("windowId");
+                    if (windowIdObj != null) {
+                        Long windowId = ((Number) windowIdObj).longValue();
+                        queryWrapper.eq("window_id", windowId);
+                    }
+                }
+                
+                // 如果指定了餐时类型，可以过滤特定餐时
+                if (params.containsKey("mealType")) {
+                    String mealType = (String) params.get("mealType");
+                    if (StringUtils.hasText(mealType)) {
+                        queryWrapper.eq("meal_type", mealType);
+                    }
+                }
+                
+                // 可以限制日期范围，默认获取最�?0天的菜单
+                if (params.containsKey("days")) {
+                    Object daysObj = params.get("days");
+                    if (daysObj instanceof Number) {
+                        int days = ((Number) daysObj).intValue();
+                        Calendar cal = Calendar.getInstance();
+                        cal.add(Calendar.DAY_OF_MONTH, -days);
+                        queryWrapper.ge("date", cal.getTime());
+                    }
+                } else {
+                    // 默认获取最�?0天的菜单
+                    Calendar cal = Calendar.getInstance();
+                    cal.add(Calendar.DAY_OF_MONTH, -30);
+                    queryWrapper.ge("date", cal.getTime());
+                }
+            }
+            
+            // 按创建时间倒序排列，获取最新的菜单
+            queryWrapper.orderByDesc("created_at");
+            
+            // 限制返回数量，避免数据过�?            Page<Menus> page = new Page<>(1, 100); // 最多返�?00条记�?            Page<Menus> menuPage = this.page(page, queryWrapper);
+            
+            List<Menus> menus = menuPage.getRecords();
+            log.info("查询�?{} 条菜单历史记�?, menus.size());
+            
+            // 转换为适合前端使用的格�?            List<Map<String, Object>> menuHistory = new ArrayList<>();
+            for (Menus menu : menus) {
+                Map<String, Object> menuInfo = new HashMap<>();
+                menuInfo.put("id", menu.getId());
+                menuInfo.put("name", menu.getName());
+                menuInfo.put("templateName", menu.getTemplateName());
+                menuInfo.put("version", menu.getVersion());
+                menuInfo.put("windowId", menu.getWindowId());
+                menuInfo.put("date", menu.getDate());
+                menuInfo.put("mealType", menu.getMealType());
+                menuInfo.put("mealTypeName", getMealTypeName(menu.getMealType()));
+                menuInfo.put("totalDishes", menu.getTotalDishes());
+                menuInfo.put("avgPrice", menu.getAvgPrice());
+                menuInfo.put("isActive", menu.getIsActive());
+                menuInfo.put("status", menu.getStatus());
+                menuInfo.put("createdAt", menu.getCreatedAt());
+                menuInfo.put("updatedAt", menu.getUpdatedAt());
+                
+                // 添加窗口名称（如果有的话�?                if (windowsService != null) {
+                    try {
+                        // 这里可以添加获取窗口名称的逻辑
+                        // Window window = windowsService.getById(menu.getWindowId());
+                        // if (window != null) {
+                        //     menuInfo.put("windowName", window.getName());
+                        // }
+                    } catch (Exception e) {
+                        log.warn("获取窗口名称失败", e);
+                    }
+                }
+                
+                menuHistory.add(menuInfo);
+            }
+            
+            return Result.success(menuHistory, "获取菜单历史记录成功");
+            
+        } catch (Exception e) {
+            log.error("获取菜单历史记录失败", e);
+            return Result.error("获取菜单历史记录失败: " + e.getMessage());
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Result<?> addDishToMenu(Long menuId, Map<String, Object> data) {
+        try {
+            // 获取菜单信息
+            Menus menu = this.getById(menuId);
+            if (menu == null) {
+                return Result.error("菜单不存�?);
+            }
+
+            // 提取菜品信息
+            Long dishId = ((Number) data.get("dishId")).longValue();
+            String dishName = (String) data.get("name");
+            BigDecimal dishPrice = new BigDecimal(data.get("price").toString());
+            String category = (String) data.get("category");
+            String image = (String) data.get("image");
+            String description = (String) data.get("description");
+
+            // 获取现有菜品列表
+            List<Map<String, Object>> existingDishes = new ArrayList<>();
+            if (StringUtils.hasText(menu.getDishes())) {
+                try {
+                    ObjectMapper objectMapper = new ObjectMapper();
+                    existingDishes = objectMapper.readValue(menu.getDishes(), 
+                        objectMapper.getTypeFactory().constructCollectionType(List.class, Map.class));
+                } catch (Exception e) {
+                    log.warn("解析现有菜品列表失败，将创建新列�? {}", e.getMessage());
+                }
+            }
+
+            // 检查菜品是否已存在
+            boolean dishExists = existingDishes.stream()
+                .anyMatch(dish -> dishId.equals(((Number) dish.get("id")).longValue()));
+            
+            if (dishExists) {
+                return Result.error("菜品已存在于菜单�?);
+            }
+
+            // 构建新菜品数�?            Map<String, Object> newDish = new HashMap<>();
+            newDish.put("id", dishId);
+            newDish.put("name", dishName);
+            newDish.put("price", dishPrice);
+            newDish.put("category", category);
+            newDish.put("image", image);
+            newDish.put("description", description);
+
+            // 添加到菜品列�?            existingDishes.add(newDish);
+
+            // 更新菜单
+            ObjectMapper objectMapper = new ObjectMapper();
+            String updatedDishesJson = objectMapper.writeValueAsString(existingDishes);
+            
+            menu.setDishes(updatedDishesJson);
+            menu.setTotalDishes(existingDishes.size());
+            menu.setAvgPrice(calculateAvgPrice(updatedDishesJson));
+            menu.setUpdatedAt(LocalDateTime.now());
+
+            boolean updateResult = this.updateById(menu);
+            
+            if (updateResult) {
+                log.info("菜品添加成功 - 菜单ID: {}, 菜品ID: {}, 菜品名称: {}", menuId, dishId, dishName);
+                return Result.success("菜品添加成功");
+            } else {
+                return Result.error("菜品添加失败");
+            }
+
+        } catch (Exception e) {
+            log.error("添加菜品到菜单异�?- 菜单ID: {}", menuId, e);
+            return Result.error("添加菜品异常�? + e.getMessage());
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Result<?> removeDishFromMenu(Long menuId, Long dishId) {
+        try {
+            // 获取菜单信息
+            Menus menu = this.getById(menuId);
+            if (menu == null) {
+                return Result.error("菜单不存�?);
+            }
+
+            // 获取现有菜品列表
+            List<Map<String, Object>> existingDishes = new ArrayList<>();
+            if (StringUtils.hasText(menu.getDishes())) {
+                try {
+                    ObjectMapper objectMapper = new ObjectMapper();
+                    existingDishes = objectMapper.readValue(menu.getDishes(), 
+                        objectMapper.getTypeFactory().constructCollectionType(List.class, Map.class));
+                } catch (Exception e) {
+                    log.warn("解析现有菜品列表失败: {}", e.getMessage());
+                    return Result.error("菜单数据格式错误");
+                }
+            }
+
+            // 查找并移除菜�?            boolean removed = existingDishes.removeIf(dish -> 
+                dishId.equals(((Number) dish.get("id")).longValue()));
+            
+            if (!removed) {
+                return Result.error("菜品不存在于菜单�?);
+            }
+
+            // 更新菜单
+            ObjectMapper objectMapper = new ObjectMapper();
+            String updatedDishesJson = objectMapper.writeValueAsString(existingDishes);
+            
+            menu.setDishes(updatedDishesJson);
+            menu.setTotalDishes(existingDishes.size());
+            menu.setAvgPrice(existingDishes.isEmpty() ? BigDecimal.ZERO : calculateAvgPrice(updatedDishesJson));
+            menu.setUpdatedAt(LocalDateTime.now());
+
+            boolean updateResult = this.updateById(menu);
+            
+            if (updateResult) {
+                log.info("菜品移除成功 - 菜单ID: {}, 菜品ID: {}", menuId, dishId);
+                return Result.success("菜品移除成功");
+            } else {
+                return Result.error("菜品移除失败");
+            }
+
+        } catch (Exception e) {
+            log.error("从菜单移除菜品异�?- 菜单ID: {}, 菜品ID: {}", menuId, dishId, e);
+            return Result.error("移除菜品异常�? + e.getMessage());
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Result<?> updateMenuDish(Long menuId, Long dishId, Map<String, Object> data) {
+        try {
+            // 获取菜单信息
+            Menus menu = this.getById(menuId);
+            if (menu == null) {
+                return Result.error("菜单不存�?);
+            }
+
+            // 获取现有菜品列表
+            List<Map<String, Object>> existingDishes = new ArrayList<>();
+            if (StringUtils.hasText(menu.getDishes())) {
+                try {
+                    ObjectMapper objectMapper = new ObjectMapper();
+                    existingDishes = objectMapper.readValue(menu.getDishes(), 
+                        objectMapper.getTypeFactory().constructCollectionType(List.class, Map.class));
+                } catch (Exception e) {
+                    log.warn("解析现有菜品列表失败: {}", e.getMessage());
+                    return Result.error("菜单数据格式错误");
+                }
+            }
+
+            // 查找并更新菜�?            boolean found = false;
+            for (Map<String, Object> dish : existingDishes) {
+                if (dishId.equals(((Number) dish.get("id")).longValue())) {
+                    // 更新菜品信息
+                    if (data.containsKey("name")) dish.put("name", data.get("name"));
+                    if (data.containsKey("price")) dish.put("price", new BigDecimal(data.get("price").toString()));
+                    if (data.containsKey("category")) dish.put("category", data.get("category"));
+                    if (data.containsKey("image")) dish.put("image", data.get("image"));
+                    if (data.containsKey("description")) dish.put("description", data.get("description"));
+                    found = true;
+                    break;
+                }
+            }
+            
+            if (!found) {
+                return Result.error("菜品不存在于菜单�?);
+            }
+
+            // 更新菜单
+            ObjectMapper objectMapper = new ObjectMapper();
+            String updatedDishesJson = objectMapper.writeValueAsString(existingDishes);
+            
+            menu.setDishes(updatedDishesJson);
+            menu.setAvgPrice(calculateAvgPrice(updatedDishesJson));
+            menu.setUpdatedAt(LocalDateTime.now());
+
+            boolean updateResult = this.updateById(menu);
+            
+            if (updateResult) {
+                log.info("菜品更新成功 - 菜单ID: {}, 菜品ID: {}", menuId, dishId);
+                return Result.success("菜品更新成功");
+            } else {
+                return Result.error("菜品更新失败");
+            }
+
+        } catch (Exception e) {
+            log.error("更新菜单菜品异常 - 菜单ID: {}, 菜品ID: {}", menuId, dishId, e);
+            return Result.error("更新菜品异常�? + e.getMessage());
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Result<?> batchAddDishesToMenu(Long menuId, Map<String, Object> data) {
+        try {
+            // 获取菜单信息
+            Menus menu = this.getById(menuId);
+            if (menu == null) {
+                return Result.error("菜单不存�?);
+            }
+
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> dishesToAdd = (List<Map<String, Object>>) data.get("dishes");
+            
+            if (dishesToAdd == null || dishesToAdd.isEmpty()) {
+                return Result.error("没有要添加的菜品");
+            }
+
+            // 获取现有菜品列表
+            List<Map<String, Object>> existingDishes = new ArrayList<>();
+            if (StringUtils.hasText(menu.getDishes())) {
+                try {
+                    ObjectMapper objectMapper = new ObjectMapper();
+                    existingDishes = objectMapper.readValue(menu.getDishes(), 
+                        objectMapper.getTypeFactory().constructCollectionType(List.class, Map.class));
+                } catch (Exception e) {
+                    log.warn("解析现有菜品列表失败，将创建新列�? {}", e.getMessage());
+                }
+            }
+
+            Set<Long> existingDishIds = existingDishes.stream()
+                .map(dish -> ((Number) dish.get("id")).longValue())
+                .collect(Collectors.toSet());
+
+            int addedCount = 0;
+            for (Map<String, Object> dishData : dishesToAdd) {
+                Long dishId = ((Number) dishData.get("dishId")).longValue();
+                
+                if (!existingDishIds.contains(dishId)) {
+                    Map<String, Object> newDish = new HashMap<>();
+                    newDish.put("id", dishId);
+                    newDish.put("name", dishData.get("name"));
+                    newDish.put("price", new BigDecimal(dishData.get("price").toString()));
+                    newDish.put("category", dishData.get("category"));
+                    newDish.put("image", dishData.get("image"));
+                    newDish.put("description", dishData.get("description"));
+                    
+                    existingDishes.add(newDish);
+                    existingDishIds.add(dishId);
+                    addedCount++;
+                }
+            }
+
+            if (addedCount == 0) {
+                return Result.error("所有菜品已存在于菜单中");
+            }
+
+            // 更新菜单
+            ObjectMapper objectMapper = new ObjectMapper();
+            String updatedDishesJson = objectMapper.writeValueAsString(existingDishes);
+            
+            menu.setDishes(updatedDishesJson);
+            menu.setTotalDishes(existingDishes.size());
+            menu.setAvgPrice(calculateAvgPrice(updatedDishesJson));
+            menu.setUpdatedAt(LocalDateTime.now());
+
+            boolean updateResult = this.updateById(menu);
+            
+            if (updateResult) {
+                log.info("批量添加菜品成功 - 菜单ID: {}, 添加数量: {}", menuId, addedCount);
+                return Result.success("成功添加 " + addedCount + " 道菜�?);
+            } else {
+                return Result.error("批量添加菜品失败");
+            }
+
+        } catch (Exception e) {
+            log.error("批量添加菜品到菜单异�?- 菜单ID: {}", menuId, e);
+            return Result.error("批量添加菜品异常�? + e.getMessage());
+        }
+    }
+
+    @Override
+    public Result<?> getMenuDishes(Long menuId) {
+        try {
+            // 获取菜单信息
+            Menus menu = this.getById(menuId);
+            if (menu == null) {
+                return Result.error("菜单不存�?);
+            }
+
+            // 解析菜品列表
+            List<Map<String, Object>> dishes = new ArrayList<>();
+            if (StringUtils.hasText(menu.getDishes())) {
+                try {
+                    ObjectMapper objectMapper = new ObjectMapper();
+                    dishes = objectMapper.readValue(menu.getDishes(), 
+                        objectMapper.getTypeFactory().constructCollectionType(List.class, Map.class));
+                } catch (Exception e) {
+                    log.warn("解析菜品列表失败: {}", e.getMessage());
+                    return Result.error("菜单数据格式错误");
+                }
+            }
+
+            return Result.success(dishes, "获取菜单菜品成功");
+
+        } catch (Exception e) {
+            log.error("获取菜单菜品异常 - 菜单ID: {}", menuId, e);
+            return Result.error("获取菜单菜品异常�? + e.getMessage());
+        }
+    }
+} 

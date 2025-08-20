@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.UserPointsLogsMapper">
+
+    <resultMap id="BaseResultMap" type="com.entity.user.UserPointsLogs">
+            <id property="id" column="id" />
+            <result property="userId" column="user_id" />
+            <result property="type" column="type" />
+            <result property="points" column="points" />
+            <result property="reason" column="reason" />
+            <result property="relatedType" column="related_type" />
+            <result property="relatedId" column="related_id" />
+            <result property="balanceBefore" column="balance_before" />
+            <result property="balanceAfter" column="balance_after" />
+            <result property="expiresAt" column="expires_at" />
+            <result property="createdAt" column="created_at" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id,user_id,type,points,reason,related_type,
+        related_id,balance_before,balance_after,expires_at,created_at
+    </sql>
+</mapper>

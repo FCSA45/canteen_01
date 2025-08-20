@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo03.mapper.OrderItemMapper">
+    
+    <!-- 基础结果映射 -->
+    <resultMap id="BaseResultMap" type="com.example.demo03.entity.OrderItem">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="order_id" property="orderId" jdbcType="BIGINT"/>
+        <result column="dish_id" property="dishId" jdbcType="BIGINT"/>
+        <result column="dish_name" property="dishName" jdbcType="VARCHAR"/>
+        <result column="dish_image" property="dishImage" jdbcType="VARCHAR"/>
+        <result column="window_id" property="windowId" jdbcType="BIGINT"/>
+        <result column="window_name" property="windowName" jdbcType="VARCHAR"/>
+        <result column="price" property="price" jdbcType="DECIMAL"/>
+        <result column="quantity" property="quantity" jdbcType="INTEGER"/>
+        <result column="total_amount" property="totalAmount" jdbcType="DECIMAL"/>
+        <result column="specifications" property="specifications" jdbcType="VARCHAR"/>
+        <result column="created_at" property="createdAt" jdbcType="TIMESTAMP"/>
+    </resultMap>
+    
+    <!-- 基础列映射 -->
+    <sql id="Base_Column_List">
+        id, order_id, dish_id, dish_name, dish_image, window_id, window_name,
+        price, quantity, total_amount, specifications, created_at
+    </sql>
+    
+    <!-- 根据订单ID查询订单项详情（包含菜品信息） -->
+    <select id="selectOrderItemsWithDishInfo" resultType="java.util.Map">
+        SELECT oi.*, 
+               d.name as dish_name, 
+               d.image as dish_image,
+               d.description as dish_description,
+               d.price as current_price,
+               d.unit as dish_unit,
+               d.category_id as category_id,
+               dc.name as category_name
+        FROM order_items oi
+        LEFT JOIN dishes d ON oi.dish_id = d.id
+        LEFT JOIN dish_categories dc ON d.category_id = dc.id
+        WHERE oi.order_id = #{orderId}
+        ORDER BY oi.id ASC
+    </select>
+    
+    <!-- 批量插入订单项 -->
+    <insert id="insertBatch">
+        INSERT INTO order_items (
+            order_id, dish_id, dish_name, dish_image, window_id, window_name,
+            price, quantity, total_amount, specifications, created_at
+        ) VALUES
+        <foreach collection="orderItems" item="item" separator=",">
+            (
+                #{item.orderId}, #{item.dishId}, #{item.dishName}, #{item.dishImage},
+                #{item.windowId}, #{item.windowName}, #{item.price}, #{item.quantity},
+                #{item.totalAmount}, #{item.specifications}, #{item.createdAt}
+            )
+        </foreach>
+    </insert>
+    
+    <!-- 获取菜品销量统计 -->
+    <select id="getDishSalesStats" resultType="java.util.Map">
+        SELECT 
+            oi.dish_id,
+            oi.dish_name,
+            oi.dish_image,
+            SUM(oi.quantity) as total_quantity,
+            COUNT(DISTINCT oi.order_id) as order_count,
+            COALESCE(SUM(oi.total_amount), 0) as total_sales,
+            COALESCE(AVG(oi.price), 0) as avg_price,
+            COALESCE(MAX(oi.price), 0) as max_price,
+            COALESCE(MIN(oi.price), 0) as min_price,
+            COUNT(*) as item_count
+        FROM order_items oi
+        INNER JOIN orders o ON oi.order_id = o.id
+        WHERE o.status IN ('completed', 'ready', 'paid')
+          AND o.deleted_at IS NULL
+        <if test="startDate != null and startDate != ''">
+            AND DATE(o.created_at) &gt;= #{startDate}
+        </if>
+        <if test="endDate != null and endDate != ''">
+            AND DATE(o.created_at) &lt;= #{endDate}
+        </if>
+        <if test="restaurantId != null">
+            AND o.restaurant_id = #{restaurantId}
+        </if>
+        GROUP BY oi.dish_id, oi.dish_name, oi.dish_image
+        ORDER BY total_quantity DESC
+        <if test="limit != null">
+            LIMIT #{limit}
+        </if>
+    </select>
+    
+    <!-- 获取菜品详细销售统计 -->
+    <select id="getDishDetailStats" resultType="java.util.Map">
+        SELECT 
+            oi.dish_id,
+            oi.dish_name,
+            d.description as dish_description,
+            d.price as current_price,
+            SUM(oi.quantity) as total_sold,
+            COUNT(DISTINCT oi.order_id) as order_count,
+            COALESCE(SUM(oi.total_amount), 0) as total_revenue,
+            COALESCE(AVG(oi.total_amount), 0) as avg_item_amount,
+            COUNT(DISTINCT o.user_id) as unique_customers,
+            DATE(MIN(o.created_at)) as first_order_date,
+            DATE(MAX(o.created_at)) as last_order_date
+        FROM order_items oi
+        INNER JOIN orders o ON oi.order_id = o.id
+        LEFT JOIN dishes d ON oi.dish_id = d.id
+        WHERE oi.dish_id = #{dishId}
+          AND o.status IN ('completed', 'ready', 'paid')
+          AND o.deleted_at IS NULL
+        <if test="startDate != null and startDate != ''">
+            AND DATE(o.created_at) &gt;= #{startDate}
+        </if>
+        <if test="endDate != null and endDate != ''">
+            AND DATE(o.created_at) &lt;= #{endDate}
+        </if>
+        GROUP BY oi.dish_id, oi.dish_name, d.description, d.price
+    </select>
+    
+    <!-- 获取窗口销售统计 -->
+    <select id="getWindowSalesStats" resultType="java.util.Map">
+        SELECT 
+            oi.window_id,
+            oi.window_name,
+            SUM(oi.quantity) as total_items_sold,
+            COUNT(DISTINCT oi.order_id) as order_count,
+            COUNT(DISTINCT oi.dish_id) as dish_variety,
+            COALESCE(SUM(oi.total_amount), 0) as total_revenue,
+            COALESCE(AVG(oi.total_amount), 0) as avg_item_amount
+        FROM order_items oi
+        INNER JOIN orders o ON oi.order_id = o.id
+        WHERE o.status IN ('completed', 'ready', 'paid')
+          AND o.deleted_at IS NULL
+        <if test="startDate != null and startDate != ''">
+            AND DATE(o.created_at) &gt;= #{startDate}
+        </if>
+        <if test="endDate != null and endDate != ''">
+            AND DATE(o.created_at) &lt;= #{endDate}
+        </if>
+        <if test="restaurantId != null">
+            AND o.restaurant_id = #{restaurantId}
+        </if>
+        GROUP BY oi.window_id, oi.window_name
+        ORDER BY total_revenue DESC
+    </select>
+    
+    <!-- 获取分类销售统计 -->
+    <select id="getCategorySalesStats" resultType="java.util.Map">
+        SELECT 
+            dc.id as category_id,
+            dc.name as category_name,
+            dc.description as category_description,
+            SUM(oi.quantity) as total_quantity,
+            COUNT(DISTINCT oi.dish_id) as dish_count,
+            COUNT(DISTINCT oi.order_id) as order_count,
+            COALESCE(SUM(oi.total_amount), 0) as total_revenue,
+            COALESCE(AVG(oi.total_amount), 0) as avg_item_amount
+        FROM order_items oi
+        INNER JOIN orders o ON oi.order_id = o.id
+        INNER JOIN dishes d ON oi.dish_id = d.id
+        INNER JOIN dish_categories dc ON d.category_id = dc.id
+        WHERE o.status IN ('completed', 'ready', 'paid')
+          AND o.deleted_at IS NULL
+          AND d.deleted_at IS NULL
+          AND dc.deleted_at IS NULL
+        <if test="startDate != null and startDate != ''">
+            AND DATE(o.created_at) &gt;= #{startDate}
+        </if>
+        <if test="endDate != null and endDate != ''">
+            AND DATE(o.created_at) &lt;= #{endDate}
+        </if>
+        <if test="restaurantId != null">
+            AND o.restaurant_id = #{restaurantId}
+        </if>
+        GROUP BY dc.id, dc.name, dc.description
+        ORDER BY total_revenue DESC
+    </select>
+    
+</mapper> 

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo03.mapper.WindowBankCardMapper">
+
+    <!-- 通用查询映射结果 -->
+    <resultMap id="BaseResultMap" type="com.example.demo03.entity.WindowBankCard">
+        <id column="id" property="id"/>
+        <result column="window_id" property="windowId"/>
+        <result column="account_type" property="accountType"/>
+        <result column="bank_name" property="bankName"/>
+        <result column="bank_code" property="bankCode"/>
+        <result column="account_number" property="accountNumber"/>
+        <result column="holder_name" property="holderName"/>
+        <result column="is_default" property="isDefault"/>
+        <result column="icon" property="icon"/>
+        <result column="label" property="label"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="status" property="status"/>
+    </resultMap>
+
+    <!-- 获取窗口的银行卡/支付账户列表 -->
+    <select id="selectWindowBankCards" resultMap="BaseResultMap">
+        SELECT *
+        FROM window_bank_cards
+        WHERE window_id = #{windowId}
+          AND status = 1
+        ORDER BY is_default DESC, create_time DESC
+    </select>
+    
+    <!-- 获取窗口的默认银行卡/支付账户 -->
+    <select id="selectDefaultBankCard" resultMap="BaseResultMap">
+        SELECT *
+        FROM window_bank_cards
+        WHERE window_id = #{windowId}
+          AND is_default = 1
+          AND status = 1
+        LIMIT 1
+    </select>
+    
+    <!-- 设置银行卡为默认 -->
+    <update id="setDefaultBankCard">
+        UPDATE window_bank_cards
+        SET is_default = CASE
+            WHEN id = #{cardId} THEN 1
+            ELSE 0
+        END,
+        update_time = NOW()
+        WHERE window_id = #{windowId}
+    </update>
+    
+    <!-- 重置窗口所有银行卡的默认状态 -->
+    <update id="resetDefaultStatus">
+        UPDATE window_bank_cards
+        SET is_default = 0,
+            update_time = NOW()
+        WHERE window_id = #{windowId}
+    </update>
+</mapper> 

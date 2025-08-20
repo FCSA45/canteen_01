@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.WindowStaffUsersMapper">
+
+    <resultMap id="BaseResultMap" type="com.entity.user.WindowStaffUsers">
+            <id property="id" column="id" />
+            <result property="username" column="username" />
+            <result property="password" column="password" />
+            <result property="nickname" column="nickname" />
+            <result property="avatar" column="avatar" />
+            <result property="phone" column="phone" />
+            <result property="email" column="email" />
+            <result property="staffId" column="staff_id" />
+            <result property="realName" column="real_name" />
+            <result property="gender" column="gender" />
+            <result property="birthday" column="birthday" />
+            <result property="idCard" column="id_card" />
+            <result property="windowId" column="window_id" />
+            <result property="canteenId" column="canteen_id" />
+            <result property="workShifts" column="work_shifts" />
+            <result property="hireDate" column="hire_date" />
+            <result property="status" column="status" />
+            <result property="lastLoginAt" column="last_login_at" />
+            <result property="lastLoginIp" column="last_login_ip" />
+            <result property="loginCount" column="login_count" />
+            <result property="deletedAt" column="deleted_at" />
+            <result property="createdAt" column="created_at" />
+            <result property="updatedAt" column="updated_at" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id,username,password,nickname,avatar,phone,
+        email,staff_id,real_name,gender,birthday,
+        id_card,window_id,canteen_id,work_shifts,hire_date,
+        status,last_login_at,last_login_ip,login_count,
+        deleted_at,created_at,updated_at
+    </sql>
+</mapper> 

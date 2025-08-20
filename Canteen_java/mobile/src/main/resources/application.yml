@@ -1,0 +1,134 @@
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/canteen_new?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=utf-8&allowPublicKeyRetrieval=true
+    username: root
+    password: 123456
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 10MB
+      max-request-size: 50MB
+      file-size-threshold: 2KB
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQL8Dialect
+  # Redis配置
+  data:
+    redis:
+      enabled: false
+      host: localhost
+      port: 6379
+      database: 0
+      timeout: 3000
+      lettuce:
+        pool:
+          max-active: 200
+          max-wait: -1
+          max-idle: 10
+          min-idle: 0
+
+# Jackson时间格式配置
+jackson:
+  date-format: yyyy-MM-dd HH:mm:ss
+  time-zone: GMT+8
+
+# ANSI颜色输出
+output:
+  ansi:
+    enabled: ALWAYS
+
+# 服务器配置 - 窗口阿姨端使用8084端口
+server:
+  port: 8084
+
+# 日志配置
+logging:
+  level:
+    com.example.demo03: DEBUG
+    org.apache.ibatis: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{50} - %msg%n"
+
+# MyBatis-Plus配置
+mybatis-plus:
+  # Mapper XML文件位置
+  mapper-locations: classpath:mappers/*.xml
+  # 实体类包路径
+  type-aliases-package: com.example.demo03.entity,com.example.demo03.dto
+  configuration:
+    # 开启驼峰命名转换
+    map-underscore-to-camel-case: true
+    # 日志实现
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    # 开启MyBatis二级缓存
+    cache-enabled: true
+    # 配置默认的执行器
+    default-executor-type: reuse
+    # 配置获取数据库自增主键值
+    use-generated-keys: true
+  global-config:
+    # 关闭banner
+    banner: false
+    db-config:
+      # 主键类型
+      id-type: auto
+      # 表名下划线转换
+      table-underline: true
+      # 逻辑删除配置
+      logic-delete-field: deletedAt  # 全局逻辑删除字段名
+      logic-delete-value: now()      # 逻辑删除值（删除时设置为当前时间）
+      logic-not-delete-value: null   # 逻辑未删除值（NULL表示未删除）
+
+# Management端点配置
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+  endpoint:
+    health:
+      show-details: always
+
+# JWT配置
+jwt:
+  # 密钥 (与学生端保持一致)
+  secret: M0PKKI6pYGVWWfDZw90a0lTpGYX1d4AQ
+  # 令牌过期时间(秒) 24小时
+  expiration: 86400
+
+# 自定义业务配置
+business:
+  # 订单配置
+  order:
+    timeout-minutes: 30
+    max-items: 20
+  # 库存配置  
+  inventory:
+    warning-threshold: 10
+    critical-threshold: 0
+
+minio:
+  endpoint: http://60.205.136.133:9000
+  access-key: minioadmin
+  secret-key: minioadmin
+  bucket-name: guet
+
+
+# 邮件服务配置
+email:
+  sender-email: 2380567063@qq.com  # 请替换为您的QQ邮箱
+  auth-code: nhziwrphkbqldhgi         # 您提供的授权码
+  smtp-host: smtp.qq.com
+  smtp-port: 465
+  sender-name: GUET智慧食堂

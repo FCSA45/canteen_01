@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智慧食堂管理系统 - 缓存清理</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #409EFF;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .status {
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+            text-align: center;
+        }
+        .success {
+            background-color: #f0f9ff;
+            border: 1px solid #409EFF;
+            color: #409EFF;
+        }
+        .error {
+            background-color: #fef0f0;
+            border: 1px solid #f56c6c;
+            color: #f56c6c;
+        }
+        .warning {
+            background-color: #fdf6ec;
+            border: 1px solid #e6a23c;
+            color: #e6a23c;
+        }
+        .btn {
+            display: inline-block;
+            padding: 12px 24px;
+            margin: 10px 5px;
+            background-color: #409EFF;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        .btn:hover {
+            background-color: #337ecc;
+        }
+        .btn-danger {
+            background-color: #f56c6c;
+        }
+        .btn-danger:hover {
+            background-color: #f78989;
+        }
+        .info-box {
+            background-color: #f4f4f5;
+            padding: 20px;
+            border-radius: 5px;
+            margin: 20px 0;
+        }
+        .info-box h3 {
+            margin-top: 0;
+            color: #303133;
+        }
+        .code {
+            background-color: #f4f4f5;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: monospace;
+        }
+        .steps {
+            list-style: none;
+            padding: 0;
+            counter-reset: step-counter;
+        }
+        .steps li {
+            counter-increment: step-counter;
+            margin: 15px 0;
+            padding: 15px;
+            background-color: #fafafa;
+            border-radius: 5px;
+            position: relative;
+            padding-left: 50px;
+        }
+        .steps li::before {
+            content: counter(step-counter);
+            position: absolute;
+            left: 15px;
+            top: 15px;
+            background-color: #409EFF;
+            color: white;
+            width: 25px;
+            height: 25px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧹 GUET智慧食堂管理系统 - 缓存清理工具</h1>
+        
+        <div id="status" class="status warning">
+            <strong>⚠️ 检测到可能的缓存问题</strong><br>
+            如果您遇到了JavaScript错误或页面加载异常，可能是浏览器缓存了旧版本的文件。
+        </div>
+
+        <div class="info-box">
+            <h3>🔍 当前状态检测</h3>
+            <p><strong>访问时间:</strong> <span id="current-time"></span></p>
+            <p><strong>User Agent:</strong> <span id="user-agent"></span></p>
+            <p><strong>当前URL:</strong> <span id="current-url"></span></p>
+            <p><strong>缓存状态:</strong> <span id="cache-status">检测中...</span></p>
+        </div>
+
+        <div class="info-box">
+            <h3>🚀 快速解决方案</h3>
+            <ol class="steps">
+                <li>
+                    <strong>强制刷新浏览器</strong><br>
+                    按 <code class="code">Ctrl + F5</code> (Windows) 或 <code class="code">Cmd + Shift + R</code> (Mac)
+                </li>
+                <li>
+                    <strong>清除浏览器缓存</strong><br>
+                    按 <code class="code">F12</code> 打开开发者工具，右键刷新按钮，选择"清空缓存并硬性重新加载"
+                </li>
+                <li>
+                    <strong>尝试隐私模式访问</strong><br>
+                    使用浏览器的隐私/无痕模式访问系统
+                </li>
+            </ol>
+        </div>
+
+        <div style="text-align: center; margin: 30px 0;">
+            <button class="btn" onclick="forceReload()">🔄 强制刷新页面</button>
+            <button class="btn" onclick="clearLocalStorage()">🗑️ 清除本地存储</button>
+            <button class="btn btn-danger" onclick="goToMainApp()">🏠 返回主应用</button>
+        </div>
+
+        <div class="info-box">
+            <h3>📋 技术说明</h3>
+            <p>如果问题仍然存在，可能的原因包括：</p>
+            <ul>
+                <li><strong>CDN缓存:</strong> 内容分发网络缓存了旧版本</li>
+                <li><strong>代理服务器缓存:</strong> 网络代理缓存问题</li>
+                <li><strong>DNS缓存:</strong> 域名解析缓存问题</li>
+                <li><strong>服务器部署问题:</strong> 新版本未正确部署</li>
+            </ul>
+        </div>
+
+        <div class="info-box">
+            <h3>🛠️ 开发者信息</h3>
+            <p><strong>应用版本:</strong> 2025.06.25</p>
+            <p><strong>构建时间:</strong> <span id="build-time"></span></p>
+            <p><strong>服务器地址:</strong> http://60.205.136.133:80</p>
+            <p><strong>API地址:</strong> http://60.205.136.133:8081</p>
+        </div>
+    </div>
+
+    <script>
+        // 页面加载时执行
+        document.addEventListener('DOMContentLoaded', function() {
+            // 显示当前时间
+            document.getElementById('current-time').textContent = new Date().toLocaleString();
+            
+            // 显示User Agent
+            document.getElementById('user-agent').textContent = navigator.userAgent;
+            
+            // 显示当前URL
+            document.getElementById('current-url').textContent = window.location.href;
+            
+            // 显示构建时间
+            document.getElementById('build-time').textContent = new Date().toLocaleString();
+            
+            // 检测缓存状态
+            checkCacheStatus();
+        });
+
+        function checkCacheStatus() {
+            const statusElement = document.getElementById('cache-status');
+            
+            // 尝试加载主应用的资源来检测缓存状态
+            const testImage = new Image();
+            testImage.onload = function() {
+                statusElement.textContent = '✅ 资源加载正常';
+                statusElement.style.color = '#67C23A';
+            };
+            testImage.onerror = function() {
+                statusElement.textContent = '❌ 资源加载失败';
+                statusElement.style.color = '#F56C6C';
+            };
+            testImage.src = '/vite.svg?_t=' + Date.now();
+        }
+
+        function forceReload() {
+            // 添加时间戳强制重新加载
+            window.location.href = window.location.href.split('?')[0] + '?_t=' + Date.now();
+        }
+
+        function clearLocalStorage() {
+            try {
+                localStorage.clear();
+                sessionStorage.clear();
+                
+                // 显示成功消息
+                const statusDiv = document.getElementById('status');
+                statusDiv.className = 'status success';
+                statusDiv.innerHTML = '<strong>✅ 本地存储已清除</strong><br>本地缓存和会话数据已清空，现在可以尝试重新访问主应用。';
+                
+                setTimeout(() => {
+                    forceReload();
+                }, 2000);
+            } catch (e) {
+                alert('清除本地存储失败: ' + e.message);
+            }
+        }
+
+        function goToMainApp() {
+            // 跳转到主应用
+            window.location.href = '/?_t=' + Date.now();
+        }
+
+        // 检测是否来自主应用的错误
+        if (document.referrer && document.referrer.includes(window.location.hostname)) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.className = 'status error';
+            statusDiv.innerHTML = '<strong>❌ 检测到主应用错误</strong><br>您从主应用页面跳转到此页面，这可能表明存在JavaScript错误或资源加载问题。';
+        }
+    </script>
+</body>
+</html> 

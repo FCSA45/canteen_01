@@ -1,0 +1,440 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo02.mapper.PointsExchangeMapper">
+    
+    <!-- 获取GUET特色兑换物品列表 -->
+    <select id="getExchangeItems" resultType="Map">
+        <![CDATA[
+        SELECT 
+            ei.id,
+            ei.name,
+            ei.code,
+            ei.description,
+            ei.category,
+            ei.points_required,
+            ei.original_price,
+            ei.image,
+            ei.pattern_image,
+            ei.images,
+            ei.stock,
+            ei.sales_count,
+            ei.brand,
+            ei.specifications,
+            ei.weight,
+            ei.tags,
+            ei.is_featured,
+            ei.is_new,
+            ei.is_hot,
+            ei.sort,
+            ei.status,
+            ei.valid_days,
+            ei.exchange_location,
+            ei.remark,
+            ei.created_at,
+            ei.updated_at
+        FROM exchange_items ei
+        WHERE ei.status = 'active'
+        ]]>
+        <if test="category != null and category != 'all'">
+            AND ei.category = #{category}
+        </if>
+        <choose>
+            <when test="orderBy == 'points_asc'">
+                ORDER BY ei.points_required ASC
+            </when>
+            <when test="orderBy == 'points_desc'">
+                ORDER BY ei.points_required DESC
+            </when>
+            <when test="orderBy == 'sales_desc'">
+                ORDER BY ei.sales_count DESC
+            </when>
+            <when test="orderBy == 'new'">
+                ORDER BY ei.is_new DESC, ei.created_at DESC
+            </when>
+            <otherwise>
+                ORDER BY ei.sort ASC, ei.is_featured DESC, ei.is_hot DESC, ei.is_new DESC
+            </otherwise>
+        </choose>
+        LIMIT #{offset}, #{size}
+    </select>
+    
+    <!-- 统计GUET特色兑换物品总数 -->
+    <select id="countExchangeItems" resultType="Long">
+        <![CDATA[
+        SELECT COUNT(*)
+        FROM exchange_items ei
+        WHERE ei.status = 'active'
+        ]]>
+        <if test="category != null and category != 'all'">
+            AND ei.category = #{category}
+        </if>
+    </select>
+    
+    <!-- 根据ID获取兑换物品详情 -->
+    <select id="getExchangeItemById" parameterType="Long" resultType="Map">
+        <![CDATA[
+        SELECT 
+            ei.id,
+            ei.name,
+            ei.code,
+            ei.description,
+            ei.category,
+            ei.points_required,
+            ei.original_price,
+            ei.image,
+            ei.pattern_image,
+            ei.images,
+            ei.stock,
+            ei.sales_count,
+            ei.brand,
+            ei.specifications,
+            ei.weight,
+            ei.tags,
+            ei.is_featured,
+            ei.is_new,
+            ei.is_hot,
+            ei.sort,
+            ei.status,
+            ei.valid_days,
+            ei.exchange_location,
+            ei.remark,
+            ei.created_at,
+            ei.updated_at
+        FROM exchange_items ei
+        WHERE ei.id = #{itemId}
+        ]]>
+    </select>
+    
+    <!-- 插入兑换记录 -->
+    <insert id="insertExchangeRecord">
+        INSERT INTO exchange_records (
+            user_id, item_id, quantity, points_used, exchange_code, 
+            status, generated_at, expires_at, created_at
+        ) VALUES (
+            #{userId}, #{itemId}, #{quantity}, #{pointsUsed}, #{exchangeCode}, 
+            'pending', NOW(), #{expiresAt}, NOW()
+        )
+    </insert>
+    
+    <!-- 根据兑换码获取兑换记录ID -->
+    <select id="getExchangeRecordIdByCode" resultType="Long">
+        SELECT id FROM exchange_records WHERE exchange_code = #{exchangeCode}
+    </select>
+    
+    <!-- 插入兑换码记录 -->
+    <insert id="insertExchangeCode">
+        INSERT INTO exchange_codes (
+            code, record_id, created_at
+        ) VALUES (
+            #{exchangeCode}, #{recordId}, NOW()
+        )
+    </insert>
+    
+    <!-- 更新物品库存和销量 -->
+    <update id="updateItemStockAndSales">
+        UPDATE exchange_items 
+        SET stock = stock - #{quantity},
+            sales_count = sales_count + #{quantity},
+            updated_at = NOW()
+        WHERE id = #{itemId}
+    </update>
+    
+    <!-- 获取兑换记录列表 -->
+    <select id="getExchangeRecords" resultType="Map">
+        <![CDATA[
+        SELECT 
+            er.id,
+            er.user_id,
+            er.item_id,
+            ei.name as item_name,
+            ei.category as item_category,
+            ei.image as item_image,
+            er.quantity,
+            er.points_used,
+            er.exchange_code,
+            er.status,
+            er.generated_at,
+            er.expires_at,
+            er.claimed_at,
+            er.claim_location,
+            er.claim_staff_id,
+            er.remark,
+            er.created_at,
+            er.updated_at,
+            CASE 
+                WHEN er.status = 'pending' AND er.expires_at < NOW() THEN 'expired'
+                ELSE er.status
+            END as current_status
+        FROM exchange_records er
+        LEFT JOIN exchange_items ei ON er.item_id = ei.id
+        WHERE er.user_id = #{userId}
+        ]]>
+        <if test="status != null and status != ''">
+            <choose>
+                <when test="status == 'expired'">
+                    <![CDATA[
+                    AND er.status = 'pending' AND er.expires_at < NOW()
+                    ]]>
+                </when>
+                <otherwise>
+                    AND er.status = #{status}
+                </otherwise>
+            </choose>
+        </if>
+        ORDER BY er.created_at DESC
+        LIMIT #{offset}, #{size}
+    </select>
+    
+    <!-- 统计兑换记录总数 -->
+    <select id="countExchangeRecords" resultType="Long">
+        <![CDATA[
+        SELECT COUNT(*)
+        FROM exchange_records er
+        WHERE er.user_id = #{userId}
+        ]]>
+        <if test="status != null and status != ''">
+            <choose>
+                <when test="status == 'expired'">
+                    <![CDATA[
+                    AND er.status = 'pending' AND er.expires_at < NOW()
+                    ]]>
+                </when>
+                <otherwise>
+                    AND er.status = #{status}
+                </otherwise>
+            </choose>
+        </if>
+    </select>
+    
+    <!-- 获取兑换码详情 -->
+    <select id="getExchangeCodeDetail" resultType="Map">
+        <![CDATA[
+        SELECT 
+            er.id as record_id,
+            er.user_id,
+            er.item_id,
+            ei.name as item_name,
+            ei.category as item_category,
+            ei.image as item_image,
+            ei.exchange_location,
+            er.quantity,
+            er.points_used,
+            er.exchange_code,
+            er.status,
+            er.generated_at,
+            er.expires_at,
+            er.claimed_at,
+            er.claim_location,
+            er.claim_staff_id,
+            er.remark,
+            ec.qr_code_url,
+            ec.verification_count,
+            ec.last_verified_at,
+            CASE 
+                WHEN er.status = 'pending' AND er.expires_at < NOW() THEN 'expired'
+                ELSE er.status
+            END as current_status
+        FROM exchange_records er
+        LEFT JOIN exchange_items ei ON er.item_id = ei.id
+        LEFT JOIN exchange_codes ec ON ec.record_id = er.id
+        WHERE er.user_id = #{userId} AND er.exchange_code = #{exchangeCode}
+        ]]>
+    </select>
+    
+    <!-- 根据ID获取兑换记录 -->
+    <select id="getExchangeRecordById" resultType="Map">
+        <![CDATA[
+        SELECT 
+            er.id,
+            er.user_id,
+            er.item_id,
+            ei.name as item_name,
+            er.quantity,
+            er.points_used,
+            er.exchange_code,
+            er.status,
+            er.generated_at,
+            er.expires_at,
+            er.claimed_at
+        FROM exchange_records er
+        LEFT JOIN exchange_items ei ON er.item_id = ei.id
+        WHERE er.id = #{recordId}
+        ]]>
+    </select>
+    
+    <!-- 更新兑换记录状态 -->
+    <update id="updateExchangeRecordStatus">
+        UPDATE exchange_records 
+        SET status = #{status},
+            updated_at = NOW()
+        WHERE id = #{recordId}
+    </update>
+    
+    <!-- 恢复物品库存 -->
+    <update id="restoreItemStock">
+        UPDATE exchange_items 
+        SET stock = stock + #{quantity},
+            sales_count = GREATEST(sales_count - #{quantity}, 0),
+            updated_at = NOW()
+        WHERE id = #{itemId}
+    </update>
+    
+    <!-- 获取兑换统计 -->
+    <select id="getExchangeStats" resultType="Map">
+        <![CDATA[
+        SELECT 
+            COALESCE(COUNT(*), 0) as total_exchanges,
+            COALESCE(SUM(points_used), 0) as total_points_used,
+            COALESCE(COUNT(CASE WHEN status = 'pending' THEN 1 END), 0) as pending_count,
+            COALESCE(COUNT(CASE WHEN status = 'claimed' THEN 1 END), 0) as claimed_count,
+            COALESCE(COUNT(CASE WHEN status = 'expired' THEN 1 END), 0) as expired_count,
+            COALESCE(COUNT(CASE WHEN status = 'cancelled' THEN 1 END), 0) as cancelled_count,
+            (SELECT COUNT(DISTINCT item_id) FROM exchange_records WHERE user_id = #{userId}) as unique_items_count
+        FROM exchange_records 
+        WHERE user_id = #{userId}
+        ]]>
+    </select>
+    
+    <!-- 获取兑换码信息（Admin端使用） -->
+    <select id="getExchangeCodeInfo" resultType="Map">
+        <![CDATA[
+        SELECT 
+            er.id as record_id,
+            er.user_id,
+            cu.username,
+            cu.nickname,
+            er.item_id,
+            ei.name as item_name,
+            ei.category as item_category,
+            ei.exchange_location,
+            er.quantity,
+            er.points_used,
+            er.exchange_code,
+            er.status,
+            er.generated_at,
+            er.expires_at,
+            er.claimed_at,
+            er.claim_location,
+            er.claim_staff_id,
+            ec.verification_count,
+            ec.last_verified_at,
+            CASE 
+                WHEN er.status = 'pending' AND er.expires_at < NOW() THEN 'expired'
+                ELSE er.status
+            END as current_status
+        FROM exchange_records er
+        LEFT JOIN exchange_items ei ON er.item_id = ei.id
+        LEFT JOIN exchange_codes ec ON ec.record_id = er.id
+        LEFT JOIN campus_users cu ON er.user_id = cu.id
+        WHERE er.exchange_code = #{exchangeCode}
+        ]]>
+    </select>
+    
+    <!-- 确认兑换记录（领取物品） -->
+    <update id="claimExchangeRecord">
+        UPDATE exchange_records 
+        SET status = 'claimed',
+            claimed_at = NOW(),
+            claim_staff_id = #{staffId},
+            claim_location = #{claimLocation},
+            updated_at = NOW()
+        WHERE id = #{recordId} AND status = 'pending'
+    </update>
+    
+    <!-- 更新兑换码验证次数 -->
+    <update id="updateExchangeCodeVerification">
+        UPDATE exchange_codes 
+        SET verification_count = verification_count + 1,
+            last_verified_at = NOW()
+        WHERE code = #{exchangeCode}
+    </update>
+    
+    <!-- 获取可用兑换地点列表 -->
+    <select id="getAvailableExchangeLocations" resultType="Map">
+        <![CDATA[
+        SELECT 
+            el.id,
+            el.name,
+            el.code,
+            el.address,
+            el.contact_person,
+            el.contact_phone,
+            el.working_hours,
+            el.location_type,
+            el.description,
+            el.notice,
+            el.sort,
+            el.status,
+            r.name AS restaurant_name
+        FROM exchange_locations el
+        LEFT JOIN restaurants r ON el.canteen_id = r.id
+        WHERE el.status = 'active'
+        ORDER BY el.sort ASC, el.name ASC
+        ]]>
+    </select>
+    
+    <!-- 根据物品ID获取可用兑换地点 -->
+    <select id="getLocationsByItemId" resultType="Map">
+        <![CDATA[
+        SELECT 
+            el.id,
+            el.name,
+            el.code,
+            el.address,
+            el.contact_person,
+            el.contact_phone,
+            el.working_hours,
+            el.location_type,
+            el.description,
+            el.notice,
+            el.status,
+            r.name AS restaurant_name
+        FROM exchange_locations el
+        LEFT JOIN restaurants r ON el.canteen_id = r.id
+        INNER JOIN exchange_item_locations eil ON el.id = eil.location_id
+        WHERE eil.item_id = #{itemId} AND el.status = 'active'
+        ORDER BY el.sort ASC, el.name ASC
+        ]]>
+    </select>
+    
+    <!-- 根据ID获取兑换地点详情 -->
+    <select id="getExchangeLocationById" resultType="Map">
+        <![CDATA[
+        SELECT 
+            el.id,
+            el.name,
+            el.code,
+            el.address,
+            el.contact_person,
+            el.contact_phone,
+            el.working_hours,
+            el.location_type,
+            el.canteen_id,
+            el.capacity,
+            el.longitude,
+            el.latitude,
+            el.description,
+            el.notice,
+            el.sort,
+            el.status,
+            el.created_at,
+            el.updated_at,
+            c.name AS canteen_name
+        FROM exchange_locations el
+        LEFT JOIN restaurants c ON el.canteen_id = c.id
+        WHERE el.id = #{locationId}
+        ]]>
+    </select>
+    
+    <!-- 插入兑换记录（包含地点信息） -->
+    <insert id="insertExchangeRecordWithLocation">
+        INSERT INTO exchange_records (
+            user_id, item_id, quantity, points_used, exchange_code, 
+            status, generated_at, expires_at, claim_location_id, created_at
+        ) VALUES (
+            #{userId}, #{itemId}, #{quantity}, #{pointsUsed}, #{exchangeCode}, 
+            'pending', NOW(), #{expiresAt}, #{locationId}, NOW()
+        )
+    </insert>
+    
+</mapper> 

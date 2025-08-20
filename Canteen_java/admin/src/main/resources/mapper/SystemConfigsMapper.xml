@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.SystemConfigsMapper">
+
+    <resultMap id="BaseResultMap" type="com.entity.system.SystemConfigs">
+            <id property="id" column="id" />
+            <result property="key" column="key" />
+            <result property="value" column="value" />
+            <result property="description" column="description" />
+            <result property="type" column="type" />
+            <result property="category" column="category" />
+            <result property="isPublic" column="is_public" />
+            <result property="createdAt" column="created_at" />
+            <result property="updatedAt" column="updated_at" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id,key,value,description,type,category,
+        is_public,created_at,updated_at
+    </sql>
+</mapper>

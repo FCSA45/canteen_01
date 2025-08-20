@@ -1,0 +1,315 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo02.mapper.DishMapper">
+
+    <resultMap id="BaseResultMap" type="com.example.demo02.dto.DishDTO">
+        <id property="id" column="id" />
+        <result property="name" column="name" />
+        <result property="code" column="code" />
+        <result property="description" column="description" />
+        <result property="price" column="price" />
+        <result property="originalPrice" column="original_price" />
+        <result property="image" column="image" />
+        <result property="categoryId" column="category_id" />
+        <result property="mainWindowId" column="main_window_id" />
+        <result property="canteenId" column="canteen_id" />
+        <result property="unit" column="unit" />
+        <result property="rating" column="rating" />
+        <result property="ratingCount" column="rating_count" />
+        <result property="salesCount" column="sales_count" />
+        <result property="stock" column="stock" />
+        <result property="dailyStock" column="daily_stock" />
+        <result property="status" column="status" />
+        <result property="calories" column="calories" />
+        <result property="spiceLevel" column="spice_level" />
+        <result property="createdAt" column="created_at" />
+        <result property="updatedAt" column="updated_at" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, name, code, description, price, original_price, image,
+        category_id, main_window_id, canteen_id, unit, rating, rating_count,
+        sales_count, stock, daily_stock, status, calories,
+        spice_level, created_at, updated_at
+    </sql>
+
+    <!-- 获取所有菜品 -->
+    <select id="getAllDishes" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM dishes
+        WHERE deleted_at IS NULL
+        ORDER BY rating DESC, sales_count DESC
+    </select>
+
+    <!-- 根据窗口获取菜品 -->
+    <select id="getDishesByWindow" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM dishes
+        WHERE main_window_id = #{windowId} AND deleted_at IS NULL
+        ORDER BY sort ASC, rating DESC
+    </select>
+
+    <!-- 根据分类获取菜品 -->
+    <select id="getDishesByCategory" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM dishes
+        WHERE category_id = #{categoryId} AND deleted_at IS NULL
+        ORDER BY rating DESC, sales_count DESC
+    </select>
+
+    <!-- 获取菜品详情 -->
+    <select id="getDishWithDetails" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM dishes
+        WHERE id = #{dishId} AND deleted_at IS NULL
+    </select>
+
+    <!-- 搜索菜品 -->
+    <select id="searchDishes" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM dishes
+        WHERE (name LIKE CONCAT('%', #{keyword}, '%') 
+               OR description LIKE CONCAT('%', #{keyword}, '%')
+               OR tags LIKE CONCAT('%', #{keyword}, '%'))
+        AND deleted_at IS NULL
+        ORDER BY rating DESC, sales_count DESC
+    </select>
+
+    <!-- 根据价格范围获取菜品 -->
+    <select id="getDishesByPriceRange" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM dishes
+        WHERE price BETWEEN #{minPrice} AND #{maxPrice}
+        AND deleted_at IS NULL
+        ORDER BY price ASC
+    </select>
+
+    <!-- 根据评分获取菜品 -->
+    <select id="getDishesByRating" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM dishes
+        WHERE rating >= #{minRating} AND deleted_at IS NULL
+        ORDER BY rating DESC, rating_count DESC
+    </select>
+
+    <!-- 获取热门菜品 -->
+    <select id="getPopularDishes" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM dishes
+        WHERE deleted_at IS NULL
+        ORDER BY sales_count DESC, rating DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 获取推荐菜品（简化版） -->
+    <select id="getRecommendedDishes" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM dishes
+        WHERE deleted_at IS NULL
+        ORDER BY rating DESC, sales_count DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 获取新品菜品 -->
+    <select id="getNewDishes" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM dishes
+        WHERE deleted_at IS NULL
+        ORDER BY created_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 根据辣度获取菜品 -->
+    <select id="getDishesBySpiceLevel" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM dishes
+        WHERE spice_level = #{spiceLevel} AND deleted_at IS NULL
+        ORDER BY rating DESC
+    </select>
+
+    <!-- 根据可用性获取菜品 -->
+    <select id="getDishesByAvailability" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM dishes
+        WHERE status = (CASE WHEN #{available} = true THEN 'available' ELSE 'unavailable' END)
+        AND deleted_at IS NULL
+        ORDER BY rating DESC
+    </select>
+
+    <!-- 检查菜品是否可用（移除库存检查，仅检查状态和删除标记） -->
+    <select id="isDishAvailable" resultType="java.lang.Boolean">
+        SELECT COUNT(*) > 0
+        FROM dishes
+        WHERE id = #{dishId} AND status = 'available' AND deleted_at IS NULL
+    </select>
+
+    <!-- 获取菜品库存 -->
+    <select id="getDishStock" resultType="java.lang.Integer">
+        SELECT COALESCE(stock, 0)
+        FROM dishes
+        WHERE id = #{dishId}
+    </select>
+
+    <!-- 根据食材获取菜品 -->
+    <select id="getDishesByIngredient" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM dishes
+        WHERE ingredients LIKE CONCAT('%', #{ingredient}, '%')
+        AND deleted_at IS NULL
+        ORDER BY rating DESC
+    </select>
+
+    <!-- 获取菜品营养信息 -->
+    <select id="getDishNutrition" resultType="java.util.Map">
+        SELECT nutrition
+        FROM dishes
+        WHERE id = #{dishId}
+    </select>
+
+    <!-- 获取相似菜品（基于分类） -->
+    <select id="getSimilarDishes" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM dishes
+        WHERE category_id = (SELECT category_id FROM dishes WHERE id = #{dishId})
+        AND id != #{dishId}
+        AND deleted_at IS NULL
+        ORDER BY rating DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 获取用户收藏的菜品 -->
+    <select id="getUserFavoriteDishes" resultMap="BaseResultMap">
+        SELECT d.*
+        FROM dishes d
+        INNER JOIN user_favorites uf ON d.id = uf.target_id
+        WHERE uf.user_id = #{userId} 
+        AND uf.target_type = 'dish'
+        AND d.deleted_at IS NULL
+        ORDER BY uf.created_at DESC
+    </select>
+
+    <!-- 添加菜品到收藏 -->
+    <insert id="addDishToFavorites">
+        INSERT INTO user_favorites (user_id, target_id, target_type, created_at)
+        VALUES (#{userId}, #{dishId}, 'dish', NOW())
+        ON DUPLICATE KEY UPDATE updated_at = NOW()
+    </insert>
+
+    <!-- 从收藏中移除菜品 -->
+    <delete id="removeDishFromFavorites">
+        DELETE FROM user_favorites
+        WHERE user_id = #{userId} AND target_id = #{dishId} AND target_type = 'dish'
+    </delete>
+
+    <!-- 获取用户浏览历史 -->
+    <select id="getUserBrowseHistory" resultMap="BaseResultMap">
+        SELECT d.*
+        FROM dishes d
+        INNER JOIN user_browse_history ubh ON d.id = ubh.dish_id
+        WHERE ubh.user_id = #{userId}
+        AND d.deleted_at IS NULL
+        ORDER BY ubh.viewed_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 添加到浏览历史 -->
+    <insert id="addToBrowseHistory">
+        INSERT INTO user_browse_history (user_id, dish_id, viewed_at)
+        VALUES (#{userId}, #{dishId}, NOW())
+        ON DUPLICATE KEY UPDATE viewed_at = NOW()
+    </insert>
+
+    <!-- 清空浏览历史 -->
+    <delete id="clearBrowseHistory">
+        DELETE FROM user_browse_history
+        WHERE user_id = #{userId}
+    </delete>
+
+    <!-- 获取菜品统计信息 -->
+    <select id="getDishStats" resultType="java.util.Map">
+        SELECT 
+            sales_count as salesCount,
+            rating_count as ratingCount,
+            rating,
+            stock,
+            status
+        FROM dishes
+        WHERE id = #{dishId}
+    </select>
+
+    <!-- 获取优惠菜品 -->
+    <select id="getDiscountDishes" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM dishes
+        WHERE price &lt; original_price AND deleted_at IS NULL
+        ORDER BY (original_price - price) DESC
+    </select>
+
+    <!-- 根据卡路里获取菜品 -->
+    <select id="getDishesByCalories" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM dishes
+        WHERE calories BETWEEN #{minCalories} AND #{maxCalories}
+        AND deleted_at IS NULL
+        ORDER BY calories ASC
+    </select>
+
+    <!-- 根据用餐时间获取菜品 -->
+    <select id="getDishesByMealTime" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM dishes
+        WHERE meal_type LIKE CONCAT('%', #{mealTime}, '%')
+        AND deleted_at IS NULL
+        ORDER BY rating DESC
+    </select>
+
+    <!-- 获取趋势菜品 -->
+    <select id="getTrendingDishes" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM dishes
+        WHERE deleted_at IS NULL
+        ORDER BY sales_count DESC, created_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 获取时令菜品 -->
+    <select id="getSeasonalDishes" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM dishes
+        WHERE tags LIKE '%时令%' OR tags LIKE '%季节%'
+        AND deleted_at IS NULL
+        ORDER BY rating DESC
+    </select>
+
+    <!-- 更新菜品评分 -->
+    <insert id="updateDishRating">
+        INSERT INTO dish_ratings (dish_id, user_id, rating, comment, created_at)
+        VALUES (#{dishId}, #{userId}, #{rating}, #{comment}, NOW())
+        ON DUPLICATE KEY UPDATE 
+            rating = VALUES(rating),
+            comment = VALUES(comment),
+            updated_at = NOW()
+    </insert>
+
+    <!-- 获取个性化推荐 -->
+    <select id="getPersonalizedRecommendations" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM dishes
+        WHERE deleted_at IS NULL
+        ORDER BY rating DESC, sales_count DESC
+        LIMIT 10
+    </select>
+
+    <!-- 获取搭配推荐 -->
+    <select id="getComboRecommendations" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List" />
+        FROM dishes
+        WHERE category_id != (SELECT category_id FROM dishes WHERE id = #{dishId})
+        AND deleted_at IS NULL
+        ORDER BY rating DESC
+        LIMIT 5
+    </select>
+
+</mapper> 

@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>智慧食堂管理系统</title>
+    <!-- 加载时显示的样式 -->
+    <style>
+      .app-loading {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        background-color: #f5f5f5;
+        z-index: 9999;
+        transition: opacity 0.3s;
+      }
+      .app-loading.hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+      .app-loading-title {
+        font-size: 24px;
+        font-weight: bold;
+        margin-bottom: 16px;
+        color: #303133;
+      }
+      .app-loading-subtitle {
+        font-size: 16px;
+        margin-bottom: 24px;
+        color: #606266;
+      }
+      .app-loading-spinner {
+        width: 50px;
+        height: 50px;
+        border: 5px solid #f3f3f3;
+        border-top: 5px solid #409EFF;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        margin-bottom: 16px;
+      }
+      @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+      }
+      .app-error {
+        display: none;
+        padding: 20px;
+        background-color: #FEF0F0;
+        border: 1px solid #F56C6C;
+        border-radius: 4px;
+        margin-top: 20px;
+        max-width: 80%;
+      }
+      .app-error-title {
+        color: #F56C6C;
+        font-weight: bold;
+        margin-bottom: 10px;
+      }
+      .app-retry-btn {
+        margin-top: 16px;
+        padding: 8px 16px;
+        background-color: #409EFF;
+        color: white;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+      }
+      .app-retry-btn:hover {
+        background-color: #337ecc;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- 加载状态显示 -->
+    <div id="app-loading" class="app-loading">
+      <div class="app-loading-spinner"></div>
+      <div class="app-loading-title">智慧食堂管理系统</div>
+      <div class="app-loading-subtitle">正在加载，请稍候...</div>
+      
+      <!-- 错误显示区域 -->
+      <div id="app-error" class="app-error">
+        <div class="app-error-title">应用加载失败</div>
+        <div id="app-error-message">无法连接到服务器，请检查您的网络连接后重试。</div>
+        <button id="app-retry-btn" class="app-retry-btn">重新加载</button>
+      </div>
+    </div>
+    
+    <div id="app"></div>
+    
+    <!-- 全局错误处理脚本 -->
+    <script>
+      // 设置应用加载超时
+      var appLoadingTimeout = setTimeout(function() {
+        var errorElement = document.getElementById('app-error');
+        if(errorElement) {
+          errorElement.style.display = 'block';
+          document.getElementById('app-error-message').textContent = 
+            '应用加载超时。可能是网络较慢或服务器无响应，请稍后再试。';
+        }
+      }, 15000); // 15秒超时
+      
+      // 添加重试按钮功能
+      document.getElementById('app-retry-btn').addEventListener('click', function() {
+        window.location.reload();
+      });
+      
+      // 全局错误处理
+      window.addEventListener('error', function(event) {
+        // 安全地获取错误信息
+        var errorInfo = event.error || event.message || event.filename || '未知错误';
+        var errorDetails = {
+          message: event.message || '未知错误',
+          filename: event.filename || '未知文件',
+          lineno: event.lineno || 0,
+          colno: event.colno || 0,
+          error: event.error || null
+        };
+        
+        console.error('全局错误:', errorDetails);
+        
+        // 仅处理脚本加载错误
+        if (event.target && (event.target.tagName === 'SCRIPT' || event.target.tagName === 'LINK')) {
+          var errorElement = document.getElementById('app-error');
+          if(errorElement) {
+            errorElement.style.display = 'block';
+            document.getElementById('app-error-message').textContent = 
+              '资源加载失败: ' + (event.target.src || event.target.href || '未知资源');
+          }
+        }
+      }, true);
+      
+      // 监听Vue应用加载完成事件
+      window.addEventListener('app-loaded', function() {
+        clearTimeout(appLoadingTimeout);
+        var loadingElement = document.getElementById('app-loading');
+        if(loadingElement) {
+          loadingElement.classList.add('hidden');
+          // 完全移除加载元素
+          setTimeout(function() {
+            loadingElement.parentNode.removeChild(loadingElement);
+          }, 300);
+        }
+      });
+    </script>
+    
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,652 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.example.demo02.mapper.ReviewMapper">
+
+    <!-- Review基本结果映射 -->
+    <resultMap id="BaseResultMap" type="com.example.demo02.entity.Review">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="user_type" property="userType"/>
+        <result column="order_id" property="orderId"/>
+        <result column="dish_id" property="dishId"/>
+        <result column="restaurant_id" property="restaurantId"/>
+        <result column="window_id" property="windowId"/>
+        <result column="type" property="type"/>
+        <result column="rating" property="rating"/>
+        <result column="taste_rating" property="tasteRating"/>
+        <result column="service_rating" property="serviceRating"/>
+        <result column="speed_rating" property="speedRating"/>
+        <result column="environment_rating" property="environmentRating"/>
+        <result column="content" property="content"/>
+        <result column="images" property="images"/>
+        <result column="tags" property="tags"/>
+        <result column="like_count" property="likeCount"/>
+        <result column="reply_count" property="replyCount"/>
+        <result column="is_anonymous" property="isAnonymous"/>
+        <result column="status" property="status"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <!-- Review详细信息结果映射（包含关联信息） -->
+    <resultMap id="ReviewDetailResultMap" type="com.example.demo02.entity.Review">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="user_type" property="userType"/>
+        <result column="order_id" property="orderId"/>
+        <result column="dish_id" property="dishId"/>
+        <result column="restaurant_id" property="restaurantId"/>
+        <result column="window_id" property="windowId"/>
+        <result column="type" property="type"/>
+        <result column="rating" property="rating"/>
+        <result column="taste_rating" property="tasteRating"/>
+        <result column="service_rating" property="serviceRating"/>
+        <result column="speed_rating" property="speedRating"/>
+        <result column="environment_rating" property="environmentRating"/>
+        <result column="content" property="content"/>
+        <result column="images" property="images"/>
+        <result column="tags" property="tags"/>
+        <result column="like_count" property="likeCount"/>
+        <result column="reply_count" property="replyCount"/>
+        <result column="is_anonymous" property="isAnonymous"/>
+        <result column="status" property="status"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <!-- 关联信息字段 -->
+        <result column="dish_name" property="dishName"/>
+        <result column="dish_image" property="dishImage"/>
+        <result column="window_name" property="windowName"/>
+        <result column="restaurant_name" property="restaurantName"/>
+        <!-- 新增：聚合的菜品信息 -->
+        <result column="dish_names" property="dishNames"/>
+        <result column="dish_images" property="dishImages"/>
+        <result column="order_total_amount" property="orderTotalAmount"/>
+        <!-- 回复信息字段 -->
+        <result column="merchant_reply" property="merchantReply"/>
+        <result column="merchant_reply_time" property="merchantReplyTime"/>
+        <result column="admin_reply" property="adminReply"/>
+        <result column="admin_reply_time" property="adminReplyTime"/>
+        <result column="merchant_reply_user_name" property="merchantReplyUserName"/>
+        <result column="admin_reply_user_name" property="adminReplyUserName"/>
+        <result column="has_merchant_reply" property="hasMerchantReply"/>
+        <result column="has_admin_reply" property="hasAdminReply"/>
+    </resultMap>
+
+    <!-- 基础列列表 -->
+    <sql id="Base_Column_List">
+        reviews.id, reviews.user_id, reviews.user_type, reviews.order_id, reviews.dish_id, reviews.restaurant_id, reviews.window_id, reviews.type,
+        reviews.rating, reviews.taste_rating, reviews.service_rating, reviews.speed_rating, reviews.environment_rating,
+        reviews.content, reviews.images, reviews.tags, reviews.like_count, reviews.reply_count, reviews.is_anonymous, reviews.status,
+        reviews.created_at, reviews.updated_at
+    </sql>
+
+    <!-- 插入评价 -->
+    <insert id="insert" parameterType="com.example.demo02.entity.Review" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO reviews (
+            user_id, user_type, order_id, dish_id, restaurant_id, window_id, type,
+            rating, taste_rating, service_rating, speed_rating, environment_rating,
+            content, images, tags, like_count, reply_count, is_anonymous, status,
+            created_at, updated_at
+        ) VALUES (
+            #{userId}, #{userType}, #{orderId}, #{dishId}, #{restaurantId}, #{windowId}, #{type},
+            #{rating}, #{tasteRating}, #{serviceRating}, #{speedRating}, #{environmentRating},
+            #{content}, #{images}, #{tags}, #{likeCount}, #{replyCount}, #{isAnonymous}, #{status},
+            NOW(), NOW()
+        )
+    </insert>
+
+    <!-- 根据ID更新评价 -->
+    <update id="updateById" parameterType="com.example.demo02.entity.Review">
+        UPDATE reviews
+        <set>
+            <if test="rating != null">rating = #{rating},</if>
+            <if test="tasteRating != null">taste_rating = #{tasteRating},</if>
+            <if test="serviceRating != null">service_rating = #{serviceRating},</if>
+            <if test="speedRating != null">speed_rating = #{speedRating},</if>
+            <if test="environmentRating != null">environment_rating = #{environmentRating},</if>
+            <if test="content != null">content = #{content},</if>
+            <if test="images != null">images = #{images},</if>
+            <if test="tags != null">tags = #{tags},</if>
+            <if test="isAnonymous != null">is_anonymous = #{isAnonymous},</if>
+            <if test="status != null">status = #{status},</if>
+            updated_at = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 根据ID查询评价 -->
+    <select id="selectById" parameterType="long" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM reviews
+        WHERE id = #{id}
+    </select>
+
+    <!-- 查询用户评价列表 -->
+    <select id="selectUserReviews" resultMap="ReviewDetailResultMap">
+        SELECT 
+            reviews.id, reviews.user_id, reviews.user_type, reviews.order_id, reviews.dish_id, 
+            reviews.restaurant_id, reviews.window_id, reviews.type,
+            reviews.rating, reviews.taste_rating, reviews.service_rating, reviews.speed_rating, 
+            reviews.environment_rating, reviews.content, reviews.images, reviews.tags, 
+            reviews.like_count, reviews.reply_count, reviews.is_anonymous, reviews.status,
+            reviews.created_at, reviews.updated_at,
+            GROUP_CONCAT(DISTINCT d.name ORDER BY d.name SEPARATOR '|') as dish_names,
+            GROUP_CONCAT(DISTINCT d.image ORDER BY d.name SEPARATOR '|') as dish_images,
+            ANY_VALUE(w.name) as window_name,
+            ANY_VALUE(r.name) as restaurant_name,
+            ANY_VALUE(o.total_amount) as order_total_amount,
+            -- 商家回复信息（窗口工作人员回复）
+            ANY_VALUE(merchant_reply.content) as merchant_reply,
+            ANY_VALUE(merchant_reply.created_at) as merchant_reply_time,
+            ANY_VALUE(merchant_user.real_name) as merchant_reply_user_name,
+            ANY_VALUE(CASE WHEN merchant_reply.id IS NOT NULL THEN 1 ELSE 0 END) as has_merchant_reply,
+            -- 管理员回复信息
+            ANY_VALUE(admin_reply.content) as admin_reply,
+            ANY_VALUE(admin_reply.created_at) as admin_reply_time,
+            ANY_VALUE(admin_user.real_name) as admin_reply_user_name,
+            ANY_VALUE(CASE WHEN admin_reply.id IS NOT NULL THEN 1 ELSE 0 END) as has_admin_reply
+        FROM reviews
+        LEFT JOIN orders o ON reviews.order_id = o.id
+        LEFT JOIN order_items oi ON reviews.order_id = oi.order_id
+        LEFT JOIN dishes d ON oi.dish_id = d.id
+        LEFT JOIN windows w ON d.main_window_id = w.id
+        LEFT JOIN restaurants r ON d.restaurant_id = r.id
+        -- 关联商家回复（窗口工作人员回复）
+        LEFT JOIN review_replies merchant_reply ON reviews.id = merchant_reply.review_id 
+            AND merchant_reply.user_type = 'window_staff' 
+            AND merchant_reply.parent_id IS NULL 
+            AND merchant_reply.status = 'normal'
+        LEFT JOIN window_staff_users merchant_user ON merchant_reply.user_id = merchant_user.id
+        -- 关联管理员回复
+        LEFT JOIN review_replies admin_reply ON reviews.id = admin_reply.review_id 
+            AND admin_reply.user_type = 'admin' 
+            AND admin_reply.parent_id IS NULL 
+            AND admin_reply.status = 'normal'
+        LEFT JOIN admin_users admin_user ON admin_reply.user_id = admin_user.id
+        WHERE reviews.user_id = #{userId} AND reviews.status != 'deleted'
+        GROUP BY reviews.id, reviews.user_id, reviews.user_type, reviews.order_id, reviews.dish_id, 
+                 reviews.restaurant_id, reviews.window_id, reviews.type, reviews.rating, 
+                 reviews.taste_rating, reviews.service_rating, reviews.speed_rating, 
+                 reviews.environment_rating, reviews.content, reviews.images, reviews.tags, 
+                 reviews.like_count, reviews.reply_count, reviews.is_anonymous, reviews.status,
+                 reviews.created_at, reviews.updated_at
+        ORDER BY reviews.created_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 分页查询用户评价列表 -->
+    <select id="selectUserReviewsPage" resultMap="ReviewDetailResultMap">
+        SELECT 
+            reviews.id, reviews.user_id, reviews.user_type, reviews.order_id, reviews.dish_id, 
+            reviews.restaurant_id, reviews.window_id, reviews.type,
+            reviews.rating, reviews.taste_rating, reviews.service_rating, reviews.speed_rating, 
+            reviews.environment_rating, reviews.content, reviews.images, reviews.tags, 
+            reviews.like_count, reviews.reply_count, reviews.is_anonymous, reviews.status,
+            reviews.created_at, reviews.updated_at,
+            GROUP_CONCAT(DISTINCT d.name ORDER BY d.name SEPARATOR '|') as dish_names,
+            GROUP_CONCAT(DISTINCT d.image ORDER BY d.name SEPARATOR '|') as dish_images,
+            ANY_VALUE(w.name) as window_name,
+            ANY_VALUE(r.name) as restaurant_name,
+            ANY_VALUE(o.total_amount) as order_total_amount,
+            -- 商家回复信息（窗口工作人员回复）
+            ANY_VALUE(merchant_reply.content) as merchant_reply,
+            ANY_VALUE(merchant_reply.created_at) as merchant_reply_time,
+            ANY_VALUE(merchant_user.real_name) as merchant_reply_user_name,
+            ANY_VALUE(CASE WHEN merchant_reply.id IS NOT NULL THEN 1 ELSE 0 END) as has_merchant_reply,
+            -- 管理员回复信息
+            ANY_VALUE(admin_reply.content) as admin_reply,
+            ANY_VALUE(admin_reply.created_at) as admin_reply_time,
+            ANY_VALUE(admin_user.real_name) as admin_reply_user_name,
+            ANY_VALUE(CASE WHEN admin_reply.id IS NOT NULL THEN 1 ELSE 0 END) as has_admin_reply
+        FROM reviews
+        LEFT JOIN orders o ON reviews.order_id = o.id
+        LEFT JOIN order_items oi ON reviews.order_id = oi.order_id
+        LEFT JOIN dishes d ON oi.dish_id = d.id
+        LEFT JOIN windows w ON d.main_window_id = w.id
+        LEFT JOIN restaurants r ON d.restaurant_id = r.id
+        -- 关联商家回复（窗口工作人员回复）
+        LEFT JOIN review_replies merchant_reply ON reviews.id = merchant_reply.review_id 
+            AND merchant_reply.user_type = 'window_staff' 
+            AND merchant_reply.parent_id IS NULL 
+            AND merchant_reply.status = 'normal'
+        LEFT JOIN window_staff_users merchant_user ON merchant_reply.user_id = merchant_user.id
+        -- 关联管理员回复
+        LEFT JOIN review_replies admin_reply ON reviews.id = admin_reply.review_id 
+            AND admin_reply.user_type = 'admin' 
+            AND admin_reply.parent_id IS NULL 
+            AND admin_reply.status = 'normal'
+        LEFT JOIN admin_users admin_user ON admin_reply.user_id = admin_user.id
+        WHERE reviews.user_id = #{userId} AND reviews.status != 'deleted'
+        <if test="type != null and type != ''">
+            AND reviews.type = #{type}
+        </if>
+        GROUP BY reviews.id, reviews.user_id, reviews.user_type, reviews.order_id, reviews.dish_id, 
+                 reviews.restaurant_id, reviews.window_id, reviews.type, reviews.rating, 
+                 reviews.taste_rating, reviews.service_rating, reviews.speed_rating, 
+                 reviews.environment_rating, reviews.content, reviews.images, reviews.tags, 
+                 reviews.like_count, reviews.reply_count, reviews.is_anonymous, reviews.status,
+                 reviews.created_at, reviews.updated_at
+        ORDER BY reviews.created_at DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <!-- 分页查询用户评价列表（支持时间筛选） -->
+    <select id="selectUserReviewsWithTimeFilter" resultMap="ReviewDetailResultMap">
+        SELECT 
+            reviews.id, reviews.user_id, reviews.user_type, reviews.order_id, reviews.dish_id, 
+            reviews.restaurant_id, reviews.window_id, reviews.type,
+            reviews.rating, reviews.taste_rating, reviews.service_rating, reviews.speed_rating, 
+            reviews.environment_rating, reviews.content, reviews.images, reviews.tags, 
+            reviews.like_count, reviews.reply_count, reviews.is_anonymous, reviews.status,
+            reviews.created_at, reviews.updated_at,
+            GROUP_CONCAT(DISTINCT d.name ORDER BY d.name SEPARATOR '|') as dish_names,
+            GROUP_CONCAT(DISTINCT d.image ORDER BY d.name SEPARATOR '|') as dish_images,
+            ANY_VALUE(w.name) as window_name,
+            ANY_VALUE(r.name) as restaurant_name,
+            ANY_VALUE(o.total_amount) as order_total_amount,
+            -- 商家回复信息（窗口工作人员回复）
+            ANY_VALUE(merchant_reply.content) as merchant_reply,
+            ANY_VALUE(merchant_reply.created_at) as merchant_reply_time,
+            ANY_VALUE(merchant_user.real_name) as merchant_reply_user_name,
+            ANY_VALUE(CASE WHEN merchant_reply.id IS NOT NULL THEN 1 ELSE 0 END) as has_merchant_reply,
+            -- 管理员回复信息
+            ANY_VALUE(admin_reply.content) as admin_reply,
+            ANY_VALUE(admin_reply.created_at) as admin_reply_time,
+            ANY_VALUE(admin_user.real_name) as admin_reply_user_name,
+            ANY_VALUE(CASE WHEN admin_reply.id IS NOT NULL THEN 1 ELSE 0 END) as has_admin_reply
+        FROM reviews
+        LEFT JOIN orders o ON reviews.order_id = o.id
+        LEFT JOIN order_items oi ON reviews.order_id = oi.order_id
+        LEFT JOIN dishes d ON oi.dish_id = d.id
+        LEFT JOIN windows w ON d.main_window_id = w.id
+        LEFT JOIN restaurants r ON d.restaurant_id = r.id
+        -- 关联商家回复（窗口工作人员回复）
+        LEFT JOIN review_replies merchant_reply ON reviews.id = merchant_reply.review_id 
+            AND merchant_reply.user_type = 'window_staff' 
+            AND merchant_reply.parent_id IS NULL 
+            AND merchant_reply.status = 'normal'
+        LEFT JOIN window_staff_users merchant_user ON merchant_reply.user_id = merchant_user.id
+        -- 关联管理员回复
+        LEFT JOIN review_replies admin_reply ON reviews.id = admin_reply.review_id 
+            AND admin_reply.user_type = 'admin' 
+            AND admin_reply.parent_id IS NULL 
+            AND admin_reply.status = 'normal'
+        LEFT JOIN admin_users admin_user ON admin_reply.user_id = admin_user.id
+        WHERE reviews.user_id = #{userId} AND reviews.status != 'deleted'
+        <if test="type != null and type != ''">
+            AND reviews.type = #{type}
+        </if>
+        <if test="startDate != null and startDate != ''">
+            AND DATE(reviews.created_at) >= #{startDate}
+        </if>
+        <if test="endDate != null and endDate != ''">
+            AND DATE(reviews.created_at) &lt;= #{endDate}
+        </if>
+        GROUP BY reviews.id, reviews.user_id, reviews.user_type, reviews.order_id, reviews.dish_id, 
+                 reviews.restaurant_id, reviews.window_id, reviews.type, reviews.rating, 
+                 reviews.taste_rating, reviews.service_rating, reviews.speed_rating, 
+                 reviews.environment_rating, reviews.content, reviews.images, reviews.tags, 
+                 reviews.like_count, reviews.reply_count, reviews.is_anonymous, reviews.status,
+                 reviews.created_at, reviews.updated_at
+        ORDER BY reviews.created_at DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <!-- 统计用户评价数量 -->
+    <select id="countUserReviews" resultType="int">
+        SELECT COUNT(*)
+        FROM reviews
+        WHERE user_id = #{userId} AND status != 'deleted'
+        <if test="type != null and type != ''">
+            AND type = #{type}
+        </if>
+    </select>
+
+    <!-- 统计用户评价数量（支持时间筛选） -->
+    <select id="countUserReviewsWithTimeFilter" resultType="int">
+        SELECT COUNT(*)
+        FROM reviews
+        WHERE user_id = #{userId} AND status != 'deleted'
+        <if test="type != null and type != ''">
+            AND type = #{type}
+        </if>
+        <if test="startDate != null and startDate != ''">
+            AND DATE(created_at) >= #{startDate}
+        </if>
+        <if test="endDate != null and endDate != ''">
+            AND DATE(created_at) &lt;= #{endDate}
+        </if>
+    </select>
+
+    <!-- 查询餐厅评价列表 -->
+    <select id="selectRestaurantReviews" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM reviews
+        WHERE restaurant_id = #{restaurantId} AND status = 'normal'
+        ORDER BY created_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 根据ID删除评价 -->
+    <delete id="deleteById">
+        DELETE FROM reviews WHERE id = #{id}
+    </delete>
+
+    <!-- 软删除评价 -->
+    <update id="softDeleteReview">
+        UPDATE reviews
+        SET status = 'deleted', updated_at = NOW()
+        WHERE id = #{reviewId} AND user_id = #{userId} AND status != 'deleted'
+    </update>
+
+    <!-- 检查订单是否可以评价 -->
+    <select id="checkCanReviewOrder" resultType="int">
+        SELECT COUNT(*)
+        FROM reviews
+        WHERE user_id = #{userId} AND order_id = #{orderId} AND status != 'deleted'
+    </select>
+
+    <!-- 增加点赞数 -->
+    <update id="incrementLikeCount">
+        UPDATE reviews
+        SET like_count = like_count + 1, updated_at = NOW()
+        WHERE id = #{reviewId}
+    </update>
+
+    <!-- 减少点赞数 -->
+    <update id="decrementLikeCount">
+        UPDATE reviews
+        SET like_count = GREATEST(like_count - 1, 0), updated_at = NOW()
+        WHERE id = #{reviewId}
+    </update>
+
+    <!-- 隐藏评价 -->
+    <update id="hideReview">
+        UPDATE reviews
+        SET status = 'hidden', updated_at = NOW()
+        WHERE id = #{reviewId}
+    </update>
+
+    <!-- 获取最新评价 -->
+    <select id="selectLatestReviews" resultMap="ReviewDetailResultMap">
+        SELECT <include refid="Base_Column_List"/>,
+               d.name as dish_name,
+               d.image as dish_image,
+               w.name as window_name,
+               r.name as restaurant_name
+        FROM reviews
+        LEFT JOIN order_items oi ON reviews.order_id = oi.order_id
+        LEFT JOIN dishes d ON oi.dish_id = d.id
+        LEFT JOIN windows w ON d.main_window_id = w.id
+        LEFT JOIN restaurants res ON d.restaurant_id = res.id
+        WHERE reviews.status = 'normal'
+        <if test="windowId != null">
+            AND w.id = #{windowId}
+        </if>
+        <if test="restaurantId != null">
+            AND res.id = #{restaurantId}
+        </if>
+        ORDER BY reviews.created_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 搜索评价 -->
+    <select id="searchReviews" resultMap="ReviewDetailResultMap">
+        SELECT <include refid="Base_Column_List"/>,
+               d.name as dish_name,
+               d.image as dish_image,
+               w.name as window_name,
+               r.name as restaurant_name
+        FROM reviews
+        LEFT JOIN order_items oi ON reviews.order_id = oi.order_id
+        LEFT JOIN dishes d ON oi.dish_id = d.id
+        LEFT JOIN windows w ON d.main_window_id = w.id
+        LEFT JOIN restaurants res ON d.restaurant_id = res.id
+        WHERE reviews.status = 'normal'
+        <if test="keyword != null and keyword != ''">
+            AND (reviews.content LIKE CONCAT('%', #{keyword}, '%') OR d.name LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="windowId != null">
+            AND w.id = #{windowId}
+        </if>
+        <if test="restaurantId != null">
+            AND res.id = #{restaurantId}
+        </if>
+        <if test="minRating != null">
+            AND reviews.rating >= #{minRating}
+        </if>
+        ORDER BY reviews.created_at DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <!-- 统计搜索结果数量 -->
+    <select id="countSearchReviews" resultType="int">
+        SELECT COUNT(*)
+        FROM reviews
+        LEFT JOIN order_items oi ON reviews.order_id = oi.order_id
+        LEFT JOIN dishes d ON oi.dish_id = d.id
+        LEFT JOIN windows w ON d.main_window_id = w.id
+        LEFT JOIN restaurants res ON d.restaurant_id = res.id
+        WHERE reviews.status = 'normal'
+        <if test="keyword != null and keyword != ''">
+            AND (reviews.content LIKE CONCAT('%', #{keyword}, '%') OR d.name LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="windowId != null">
+            AND w.id = #{windowId}
+        </if>
+        <if test="restaurantId != null">
+            AND res.id = #{restaurantId}
+        </if>
+        <if test="minRating != null">
+            AND reviews.rating >= #{minRating}
+        </if>
+    </select>
+
+    <!-- 获取评分分布 -->
+    <select id="getRatingDistribution" resultType="map">
+        SELECT 
+            rating,
+            COUNT(*) as count
+        FROM reviews
+        WHERE status = 'normal'
+        <if test="windowId != null">
+            AND window_id = #{windowId}
+        </if>
+        <if test="restaurantId != null">
+            AND restaurant_id = #{restaurantId}
+        </if>
+        <if test="dishId != null">
+            AND dish_id = #{dishId}
+        </if>
+        GROUP BY rating
+        ORDER BY rating
+    </select>
+
+    <!-- 获取热门标签 -->
+    <select id="getPopularTags" resultType="map">
+        SELECT 
+            tag,
+            COUNT(*) as count
+        FROM (
+            SELECT JSON_UNQUOTE(JSON_EXTRACT(tags, CONCAT('$[', idx, ']'))) as tag
+            FROM reviews,
+                 JSON_TABLE(CONCAT('[', REPEAT('0,', JSON_LENGTH(tags) - 1), '0]'), '$[*]' COLUMNS (idx FOR ORDINALITY)) AS jt
+            WHERE status = 'normal' AND tags IS NOT NULL AND JSON_VALID(tags)
+            <if test="windowId != null">
+                AND window_id = #{windowId}
+            </if>
+            <if test="restaurantId != null">
+                AND restaurant_id = #{restaurantId}
+            </if>
+        ) tag_list
+        WHERE tag IS NOT NULL AND tag != ''
+        GROUP BY tag
+        ORDER BY count DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 查询窗口评价列表 -->
+    <select id="selectWindowReviews" resultMap="ReviewDetailResultMap">
+        SELECT 
+            reviews.id, reviews.user_id, reviews.user_type, reviews.order_id, reviews.dish_id, 
+            reviews.restaurant_id, reviews.window_id, reviews.type,
+            reviews.rating, reviews.taste_rating, reviews.service_rating, reviews.speed_rating, 
+            reviews.environment_rating, reviews.content, reviews.images, reviews.tags, 
+            reviews.like_count, reviews.reply_count, reviews.is_anonymous, reviews.status,
+            reviews.created_at, reviews.updated_at,
+            CASE 
+                WHEN reviews.is_anonymous = 1 THEN '匿名用户'
+                ELSE cu.real_name
+            END as username
+        FROM reviews
+        LEFT JOIN campus_users cu ON reviews.user_id = cu.id
+        WHERE reviews.window_id = #{windowId} AND reviews.status = 'normal'
+        ORDER BY reviews.created_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 分页查询窗口评价列表 -->
+    <select id="selectWindowReviewsPage" resultMap="ReviewDetailResultMap">
+        SELECT 
+            reviews.id, reviews.user_id, reviews.user_type, reviews.order_id, reviews.dish_id, 
+            reviews.restaurant_id, reviews.window_id, reviews.type,
+            reviews.rating, reviews.taste_rating, reviews.service_rating, reviews.speed_rating, 
+            reviews.environment_rating, reviews.content, reviews.images, reviews.tags, 
+            reviews.like_count, reviews.reply_count, reviews.is_anonymous, reviews.status,
+            reviews.created_at, reviews.updated_at,
+            CASE 
+                WHEN reviews.is_anonymous = 1 THEN '匿名用户'
+                ELSE cu.real_name
+            END as username
+        FROM reviews
+        LEFT JOIN campus_users cu ON reviews.user_id = cu.id
+        WHERE reviews.window_id = #{windowId} AND reviews.status = 'normal'
+        <if test="minRating != null">
+            AND reviews.rating >= #{minRating}
+        </if>
+        ORDER BY reviews.created_at DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <!-- 统计窗口评价数量 -->
+    <select id="countWindowReviews" resultType="int">
+        SELECT COUNT(*)
+        FROM reviews
+        WHERE window_id = #{windowId} AND status = 'normal'
+        <if test="minRating != null">
+            AND rating >= #{minRating}
+        </if>
+    </select>
+
+    <!-- 计算窗口平均评分 -->
+    <select id="calculateWindowAverageRating" resultType="java.math.BigDecimal">
+        SELECT AVG(rating)
+        FROM reviews
+        WHERE window_id = #{windowId} AND status = 'normal'
+    </select>
+
+    <!-- 查询菜品评价列表 -->
+    <select id="selectDishReviews" resultMap="ReviewDetailResultMap">
+        SELECT 
+            reviews.id, reviews.user_id, reviews.user_type, reviews.order_id, reviews.dish_id, 
+            reviews.restaurant_id, reviews.window_id, reviews.type,
+            reviews.rating, reviews.taste_rating, reviews.service_rating, reviews.speed_rating, 
+            reviews.environment_rating, reviews.content, reviews.images, reviews.tags, 
+            reviews.like_count, reviews.reply_count, reviews.is_anonymous, reviews.status,
+            reviews.created_at, reviews.updated_at,
+            CASE 
+                WHEN reviews.is_anonymous = 1 THEN '匿名用户'
+                ELSE cu.real_name
+            END as username
+        FROM reviews
+        LEFT JOIN campus_users cu ON reviews.user_id = cu.id
+        WHERE reviews.dish_id = #{dishId} AND reviews.status = 'normal'
+        ORDER BY reviews.created_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 分页查询菜品评价列表 -->
+    <select id="selectDishReviewsPage" resultMap="ReviewDetailResultMap">
+        SELECT 
+            reviews.id, reviews.user_id, reviews.user_type, reviews.order_id, reviews.dish_id, 
+            reviews.restaurant_id, reviews.window_id, reviews.type,
+            reviews.rating, reviews.taste_rating, reviews.service_rating, reviews.speed_rating, 
+            reviews.environment_rating, reviews.content, reviews.images, reviews.tags, 
+            reviews.like_count, reviews.reply_count, reviews.is_anonymous, reviews.status,
+            reviews.created_at, reviews.updated_at,
+            CASE 
+                WHEN reviews.is_anonymous = 1 THEN '匿名用户'
+                ELSE cu.real_name
+            END as username
+        FROM reviews
+        LEFT JOIN campus_users cu ON reviews.user_id = cu.id
+        WHERE reviews.dish_id = #{dishId} AND reviews.status = 'normal'
+        <if test="minRating != null">
+            AND reviews.rating >= #{minRating}
+        </if>
+        ORDER BY reviews.created_at DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <!-- 计算菜品平均评分 -->
+    <select id="calculateDishAverageRating" resultType="java.math.BigDecimal">
+        SELECT AVG(rating)
+        FROM reviews
+        WHERE dish_id = #{dishId} AND status = 'normal'
+    </select>
+
+    <!-- 统计菜品评价数量 -->
+    <select id="countDishReviews" resultType="int">
+        SELECT COUNT(*)
+        FROM reviews
+        WHERE dish_id = #{dishId} AND status = 'normal'
+    </select>
+
+    <!-- 分页查询餐厅评价列表 -->
+    <select id="selectRestaurantReviewsPage" resultMap="ReviewDetailResultMap">
+        SELECT 
+            reviews.id, reviews.user_id, reviews.user_type, reviews.order_id, reviews.dish_id, 
+            reviews.restaurant_id, reviews.window_id, reviews.type,
+            reviews.rating, reviews.taste_rating, reviews.service_rating, reviews.speed_rating, 
+            reviews.environment_rating, reviews.content, reviews.images, reviews.tags, 
+            reviews.like_count, reviews.reply_count, reviews.is_anonymous, reviews.status,
+            reviews.created_at, reviews.updated_at,
+            CASE 
+                WHEN reviews.is_anonymous = 1 THEN '匿名用户'
+                ELSE cu.real_name
+            END as username
+        FROM reviews
+        LEFT JOIN campus_users cu ON reviews.user_id = cu.id
+        WHERE reviews.restaurant_id = #{restaurantId} AND reviews.status = 'normal'
+        <if test="minRating != null">
+            AND reviews.rating >= #{minRating}
+        </if>
+        ORDER BY reviews.created_at DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <!-- 计算餐厅平均评分 -->
+    <select id="calculateRestaurantAverageRating" resultType="java.math.BigDecimal">
+        SELECT AVG(rating)
+        FROM reviews
+        WHERE restaurant_id = #{restaurantId} AND status = 'normal'
+    </select>
+
+    <!-- 统计餐厅评价数量 -->
+    <select id="countRestaurantReviews" resultType="int">
+        SELECT COUNT(*)
+        FROM reviews
+        WHERE restaurant_id = #{restaurantId} AND status = 'normal'
+    </select>
+
+    <!-- 查询订单评价列表 -->
+    <select id="selectOrderReviews" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM reviews
+        WHERE order_id = #{orderId} AND status = 'normal'
+        ORDER BY created_at DESC
+    </select>
+
+</mapper> 

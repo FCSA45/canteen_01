@@ -1,0 +1,328 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo02.mapper.SuggestionMapper">
+
+    <!-- 建议基础结果映射 -->
+    <resultMap id="SuggestionResultMap" type="com.entity.suggestion.Suggestion">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="user_id" property="userId" jdbcType="BIGINT"/>
+        <result column="user_type" property="userType" jdbcType="VARCHAR"/>
+        <result column="restaurant_id" property="restaurantId" jdbcType="BIGINT"/>
+        <result column="type" property="type" jdbcType="VARCHAR"/>
+        <result column="title" property="title" jdbcType="VARCHAR"/>
+        <result column="content" property="content" jdbcType="LONGVARCHAR"/>
+        <result column="contact_info" property="contactInfo" jdbcType="VARCHAR"/>
+        <result column="images" property="images" jdbcType="LONGVARCHAR"/>
+        <result column="priority" property="priority" jdbcType="INTEGER"/>
+        <result column="status" property="status" jdbcType="VARCHAR"/>
+        <result column="admin_reply" property="adminReply" jdbcType="LONGVARCHAR"/>
+        <result column="replied_by" property="repliedBy" jdbcType="BIGINT"/>
+        <result column="replied_at" property="repliedAt" jdbcType="TIMESTAMP"/>
+        <result column="tags" property="tags" jdbcType="LONGVARCHAR"/>
+        <result column="created_at" property="createdAt" jdbcType="TIMESTAMP"/>
+        <result column="updated_at" property="updatedAt" jdbcType="TIMESTAMP"/>
+        <result column="username" property="username" jdbcType="VARCHAR"/>
+        <result column="user_avatar" property="userAvatar" jdbcType="VARCHAR"/>
+        <result column="restaurant_name" property="restaurantName" jdbcType="VARCHAR"/>
+        <result column="replied_by_name" property="repliedByName" jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <!-- 基础列列表 -->
+    <sql id="Base_Column_List">
+        id, user_id, user_type, restaurant_id, type, title, content, 
+        contact_info, images, priority, status, admin_reply, replied_by, 
+        replied_at, tags, created_at, updated_at
+    </sql>
+
+    <!-- 插入建议（使用实体类） -->
+    <insert id="insertSuggestion" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO suggestions (
+            user_id, user_type, restaurant_id, type, title, content, 
+            contact_info, images, priority, status, tags,
+            created_at, updated_at
+        ) VALUES (
+            #{userId}, #{userType}, #{restaurantId}, #{type}, #{title}, #{content}, 
+            #{contactInfo}, #{images}, #{priority}, #{status}, #{tags},
+            #{createdAt}, #{updatedAt}
+        )
+    </insert>
+
+    <!-- 根据查询条件获取建议列表 -->
+    <select id="getSuggestionsByQuery" resultMap="SuggestionResultMap">
+        SELECT 
+            s.*,
+            u.username,
+            u.avatar as user_avatar,
+            r.name as restaurant_name,
+            a.username as replied_by_name
+        FROM suggestions s
+        LEFT JOIN campus_users u ON s.user_id = u.id AND s.user_type = 'campus'
+        LEFT JOIN window_staff_users ws ON s.user_id = ws.id AND s.user_type = 'window_staff'
+        LEFT JOIN restaurants r ON s.restaurant_id = r.id
+        LEFT JOIN admin_users a ON s.replied_by = a.id
+        <where>
+            <if test="params.userId != null">
+                AND s.user_id = #{params.userId}
+            </if>
+            <if test="params.type != null and params.type != ''">
+                AND s.type = #{params.type}
+            </if>
+            <if test="params.status != null and params.status != ''">
+                AND s.status = #{params.status}
+            </if>
+            <if test="params.restaurantId != null">
+                AND s.restaurant_id = #{params.restaurantId}
+            </if>
+            <if test="params.priority != null">
+                AND s.priority = #{params.priority}
+            </if>
+            <if test="params.keyword != null and params.keyword != ''">
+                AND (s.title LIKE CONCAT('%', #{params.keyword}, '%') 
+                     OR s.content LIKE CONCAT('%', #{params.keyword}, '%'))
+            </if>
+            <if test="params.startTime != null and params.startTime != ''">
+                AND s.created_at &gt;= #{params.startTime}
+            </if>
+            <if test="params.endTime != null and params.endTime != ''">
+                AND s.created_at &lt;= #{params.endTime}
+            </if>
+        </where>
+        ORDER BY s.created_at DESC
+        <if test="params.limit != null and params.limit > 0">
+            LIMIT #{params.offset}, #{params.limit}
+        </if>
+    </select>
+
+    <!-- 根据查询条件统计建议数量 -->
+    <select id="countSuggestionsByQuery" resultType="Long">
+        SELECT COUNT(*)
+        FROM suggestions s
+        <where>
+            <if test="params.userId != null">
+                AND s.user_id = #{params.userId}
+            </if>
+            <if test="params.type != null and params.type != ''">
+                AND s.type = #{params.type}
+            </if>
+            <if test="params.status != null and params.status != ''">
+                AND s.status = #{params.status}
+            </if>
+            <if test="params.restaurantId != null">
+                AND s.restaurant_id = #{params.restaurantId}
+            </if>
+            <if test="params.priority != null">
+                AND s.priority = #{params.priority}
+            </if>
+            <if test="params.keyword != null and params.keyword != ''">
+                AND (s.title LIKE CONCAT('%', #{params.keyword}, '%') 
+                     OR s.content LIKE CONCAT('%', #{params.keyword}, '%'))
+            </if>
+            <if test="params.startTime != null and params.startTime != ''">
+                AND s.created_at &gt;= #{params.startTime}
+            </if>
+            <if test="params.endTime != null and params.endTime != ''">
+                AND s.created_at &lt;= #{params.endTime}
+            </if>
+        </where>
+    </select>
+
+    <!-- 根据ID获取建议详情 -->
+    <select id="getSuggestionDetailById" resultMap="SuggestionResultMap">
+        SELECT 
+            s.*,
+            u.username,
+            u.avatar as user_avatar,
+            r.name as restaurant_name,
+            a.username as replied_by_name
+        FROM suggestions s
+        LEFT JOIN campus_users u ON s.user_id = u.id AND s.user_type = 'campus'
+        LEFT JOIN window_staff_users ws ON s.user_id = ws.id AND s.user_type = 'window_staff'
+        LEFT JOIN restaurants r ON s.restaurant_id = r.id
+        LEFT JOIN admin_users a ON s.replied_by = a.id
+        WHERE s.id = #{id}
+    </select>
+
+    <!-- 根据ID获取建议 -->
+    <select id="getSuggestionById" resultMap="SuggestionResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM suggestions 
+        WHERE id = #{id}
+    </select>
+
+
+
+    <!-- 根据ID删除建议 -->
+    <delete id="deleteSuggestionById">
+        DELETE FROM suggestions WHERE id = #{id}
+    </delete>
+
+    <!-- 创建建议（旧版本兼容） -->
+    <insert id="createSuggestion" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO suggestions (
+            user_id, type, title, content, 
+            contact_info, anonymous, status, 
+            created_at, updated_at
+        ) VALUES (
+            #{userId}, #{type}, #{title}, #{content}, 
+            #{contactInfo}, #{anonymous}, 'pending', 
+            NOW(), NOW()
+        )
+    </insert>
+    
+    <!-- 获取用户建议列表（旧版本） -->
+    <select id="getUserSuggestions" resultType="Map">
+        SELECT 
+            s.id,
+            s.user_id,
+            s.type,
+            s.title,
+            s.content,
+            s.contact_info,
+            s.anonymous,
+            s.status,
+            s.admin_reply,
+            s.admin_id,
+            s.replied_at,
+            s.created_at,
+            s.updated_at
+        FROM suggestions s
+        WHERE s.user_id = #{userId}
+        <if test="type != null and type != ''">
+            AND s.type = #{type}
+        </if>
+        <if test="status != null and status != ''">
+            AND s.status = #{status}
+        </if>
+        ORDER BY s.created_at DESC
+        LIMIT #{offset}, #{size}
+    </select>
+    
+    <!-- 统计用户建议总数（旧版本） -->
+    <select id="countUserSuggestions" resultType="Long">
+        SELECT COUNT(*)
+        FROM suggestions s
+        WHERE s.user_id = #{userId}
+        <if test="type != null and type != ''">
+            AND s.type = #{type}
+        </if>
+        <if test="status != null and status != ''">
+            AND s.status = #{status}
+        </if>
+    </select>
+    
+    <!-- 分页查询公开建议（旧版本） -->
+    <select id="getPublicSuggestions" resultType="Map">
+        SELECT 
+            s.id,
+            s.type,
+            s.title,
+            s.content,
+            s.status,
+            s.admin_reply,
+            s.created_at,
+            s.updated_at,
+            u.username,
+            u.avatar,
+            COALESCE(ss.support_count, 0) as supportCount
+        FROM suggestions s
+        LEFT JOIN campus_users u ON s.user_id = u.id
+        LEFT JOIN (
+            SELECT suggestion_id, COUNT(*) as support_count
+            FROM suggestion_supports
+            GROUP BY suggestion_id
+        ) ss ON s.id = ss.suggestion_id
+        WHERE s.is_public = true
+        <if test="type != null and type != 'all'">
+            AND s.type = #{type}
+        </if>
+        <if test="status != null and status != ''">
+            AND s.status = #{status}
+        </if>
+        ORDER BY s.created_at DESC
+        LIMIT #{offset}, #{size}
+    </select>
+    
+    <!-- 统计公开建议总数（旧版本） -->
+    <select id="countPublicSuggestions" resultType="Long">
+        SELECT COUNT(*) 
+        FROM suggestions 
+        WHERE is_public = true
+        <if test="type != null and type != 'all'">
+            AND type = #{type}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+    </select>
+    
+    <!-- 根据ID获取建议详情（旧版本） -->
+    <select id="getSuggestionByIdOld" resultType="Map">
+        SELECT 
+            s.id,
+            s.user_id,
+            s.type,
+            s.title,
+            s.content,
+            s.contact_info,
+            s.anonymous,
+            s.status,
+            s.admin_reply,
+            s.admin_id,
+            s.replied_at,
+            s.created_at,
+            s.updated_at,
+            cu.username,
+            cu.nickname
+        FROM suggestions s
+        LEFT JOIN campus_users cu ON s.user_id = cu.id
+        WHERE s.id = #{id}
+    </select>
+    
+    <!-- 插入建议支持记录 -->
+    <insert id="insertSuggestionSupport">
+        INSERT INTO suggestion_supports (
+            suggestion_id, user_id, created_at
+        ) VALUES (
+            #{suggestionId}, #{userId}, NOW()
+        )
+    </insert>
+    
+    <!-- 检查用户是否已支持建议 -->
+    <select id="checkUserSupport" resultType="Long">
+        SELECT COUNT(*) 
+        FROM suggestion_supports 
+        WHERE suggestion_id = #{suggestionId} AND user_id = #{userId}
+    </select>
+    
+    <!-- 获取建议支持统计（旧版本） -->
+    <select id="getSuggestionStats" parameterType="Long" resultType="Map">
+        SELECT 
+            COUNT(*) as totalSuggestions,
+            SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pendingSuggestions,
+            SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) as approvedSuggestions,
+            SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) as rejectedSuggestions,
+            SUM(CASE WHEN is_public = true THEN 1 ELSE 0 END) as publicSuggestions
+        FROM suggestions 
+        WHERE user_id = #{userId}
+    </select>
+    
+    <!-- 更新建议状态 -->
+    <update id="updateSuggestionStatus">
+        UPDATE suggestions 
+        SET status = #{status},
+            updated_at = NOW()
+        WHERE id = #{id}
+    </update>
+    
+    <!-- 管理员回复建议 -->
+    <update id="replySuggestion">
+        UPDATE suggestions 
+        SET admin_reply = #{adminReply},
+            admin_id = #{adminId},
+            replied_at = NOW(),
+            status = 'replied',
+            updated_at = NOW()
+        WHERE id = #{id}
+    </update>
+    
+</mapper> 

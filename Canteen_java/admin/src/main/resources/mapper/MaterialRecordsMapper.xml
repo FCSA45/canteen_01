@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.MaterialRecordsMapper">
+
+    <resultMap id="BaseResultMap" type="com.entity.dish.MaterialRecords">
+            <id property="id" column="id" />
+            <result property="materialId" column="material_id" />
+            <result property="canteenId" column="canteen_id" />
+            <result property="type" column="type" />
+            <result property="quantity" column="quantity" />
+            <result property="unitPrice" column="unit_price" />
+            <result property="totalAmount" column="total_amount" />
+            <result property="reason" column="reason" />
+            <result property="relatedType" column="related_type" />
+            <result property="relatedId" column="related_id" />
+            <result property="stockBefore" column="stock_before" />
+            <result property="stockAfter" column="stock_after" />
+            <result property="operatorId" column="operator_id" />
+            <result property="remark" column="remark" />
+            <result property="createdAt" column="created_at" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id,material_id,canteen_id,type,quantity,unit_price,
+        total_amount,reason,related_type,related_id,stock_before,
+        stock_after,operator_id,remark,created_at
+    </sql>
+
+    <!-- 分页查询特定物料的操作记录 -->
+    <select id="selectRecordsByMaterialId" resultType="com.example.demo01.pojo.MaterialRecords">
+        SELECT mr.*, 
+               au.username as operator_name
+        FROM material_records mr
+        LEFT JOIN admin_users au ON mr.operator_id = au.id
+        WHERE mr.material_id = #{materialId}
+        ORDER BY mr.created_at DESC
+    </select>
+</mapper>

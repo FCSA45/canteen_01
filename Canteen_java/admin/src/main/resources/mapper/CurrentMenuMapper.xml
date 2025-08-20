@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.CurrentMenuMapper">
+
+    <!-- 基础结果映射 -->
+    <resultMap id="BaseResultMap" type="com.entity.menu.CurrentMenu">
+        <id column="id" jdbcType="BIGINT" property="id"/>
+        <result column="restaurant_id" jdbcType="BIGINT" property="restaurantId"/>
+        <result column="window_id" jdbcType="BIGINT" property="windowId"/>
+        <result column="dish_id" jdbcType="BIGINT" property="dishId"/>
+        <result column="meal_type" jdbcType="VARCHAR" property="mealType"/>
+        <result column="menu_date" jdbcType="DATE" property="menuDate"/>
+        <result column="display_order" jdbcType="INTEGER" property="displayOrder"/>
+        <result column="special_price" jdbcType="DECIMAL" property="specialPrice"/>
+        <result column="daily_limit" jdbcType="INTEGER" property="dailyLimit"/>
+        <result column="current_stock" jdbcType="INTEGER" property="currentStock"/>
+        <result column="is_available" jdbcType="BOOLEAN" property="isAvailable"/>
+        <result column="is_recommended" jdbcType="BOOLEAN" property="isRecommended"/>
+        <result column="promotion_info" jdbcType="VARCHAR" property="promotionInfo"/>
+        <result column="tags" jdbcType="VARCHAR" property="tags"/>
+        <result column="notes" jdbcType="VARCHAR" property="notes"/>
+        <result column="source_type" jdbcType="VARCHAR" property="sourceType"/>
+        <result column="source_id" jdbcType="BIGINT" property="sourceId"/>
+        <result column="created_by" jdbcType="BIGINT" property="createdBy"/>
+        <result column="updated_by" jdbcType="BIGINT" property="updatedBy"/>
+        <result column="created_at" jdbcType="TIMESTAMP" property="createdAt"/>
+        <result column="updated_at" jdbcType="TIMESTAMP" property="updatedAt"/>
+    </resultMap>
+
+    <!-- 包含菜品信息的结果映射 -->
+    <resultMap id="CurrentMenuWithDishesResultMap" type="com.entity.menu.CurrentMenu" extends="BaseResultMap">
+        <result column="dish_name" jdbcType="VARCHAR" property="dishName"/>
+        <result column="dish_image" jdbcType="VARCHAR" property="dishImage"/>
+        <result column="dish_price" jdbcType="DECIMAL" property="dishPrice"/>
+        <result column="dish_description" jdbcType="VARCHAR" property="dishDescription"/>
+        <result column="window_name" jdbcType="VARCHAR" property="windowName"/>
+        <result column="restaurant_name" jdbcType="VARCHAR" property="restaurantName"/>
+        <result column="category_name" jdbcType="VARCHAR" property="categoryName"/>
+        <result column="actual_price" jdbcType="DECIMAL" property="actualPrice"/>
+    </resultMap>
+
+    <!-- 基础列名 -->
+    <sql id="Base_Column_List">
+        id, restaurant_id, window_id, dish_id, meal_type, menu_date, display_order,
+        special_price, daily_limit, current_stock, is_available, is_recommended,
+        promotion_info, tags, notes, source_type, source_id, created_by, updated_by,
+        created_at, updated_at
+    </sql>
+
+    <!-- 查询当前菜单列表（包含菜品信息） -->
+    <select id="selectCurrentMenuWithDishes" resultMap="CurrentMenuWithDishesResultMap">
+        SELECT 
+            cm.*,
+            d.name as dish_name,
+            d.image as dish_image,
+            d.price as dish_price,
+            d.description as dish_description,
+            w.name as window_name,
+            r.name as restaurant_name,
+            dc.name as category_name,
+            CASE 
+                WHEN cm.special_price IS NOT NULL THEN cm.special_price
+                ELSE d.price
+            END as actual_price
+        FROM current_menu cm
+        INNER JOIN dishes d ON cm.dish_id = d.id
+        LEFT JOIN windows w ON cm.window_id = w.id
+        LEFT JOIN restaurants r ON cm.restaurant_id = r.id
+        LEFT JOIN dish_categories dc ON d.category_id = dc.id
+        WHERE 1=1
+        <if test="restaurantId != null">
+            AND cm.restaurant_id = #{restaurantId}
+        </if>
+        <if test="windowId != null">
+            AND cm.window_id = #{windowId}
+        </if>
+        <if test="mealType != null and mealType != ''">
+            AND cm.meal_type = #{mealType}
+        </if>
+        <if test="menuDate != null">
+            AND cm.menu_date = #{menuDate}
+        </if>
+        AND cm.is_available = 1
+        AND d.status = 'available'
+        ORDER BY cm.display_order ASC, cm.id ASC
+    </select>
+
+    <!-- 批量插入当前菜单 -->
+    <insert id="batchInsert">
+        INSERT INTO current_menu (
+            restaurant_id, window_id, dish_id, meal_type, menu_date, display_order,
+            special_price, daily_limit, current_stock, is_available, is_recommended,
+            promotion_info, tags, notes, source_type, source_id, created_by, updated_by
+        ) VALUES
+        <foreach collection="list" item="item" separator=",">
+            (
+                #{item.restaurantId}, #{item.windowId}, #{item.dishId}, #{item.mealType},
+                #{item.menuDate}, #{item.displayOrder}, #{item.specialPrice}, #{item.dailyLimit},
+                #{item.currentStock}, #{item.isAvailable}, #{item.isRecommended},
+                #{item.promotionInfo}, #{item.tags}, #{item.notes}, #{item.sourceType},
+                #{item.sourceId}, #{item.createdBy}, #{item.updatedBy}
+            )
+        </foreach>
+        ON DUPLICATE KEY UPDATE
+            display_order = VALUES(display_order),
+            special_price = VALUES(special_price),
+            daily_limit = VALUES(daily_limit),
+            current_stock = VALUES(current_stock),
+            is_available = VALUES(is_available),
+            is_recommended = VALUES(is_recommended),
+            promotion_info = VALUES(promotion_info),
+            tags = VALUES(tags),
+            notes = VALUES(notes),
+            source_type = VALUES(source_type),
+            source_id = VALUES(source_id),
+            updated_by = VALUES(updated_by),
+            updated_at = CURRENT_TIMESTAMP
+    </insert>
+
+    <!-- 清空指定条件的当前菜单 -->
+    <delete id="clearCurrentMenu">
+        DELETE FROM current_menu 
+        WHERE restaurant_id = #{restaurantId}
+        <if test="windowId != null">
+            AND window_id = #{windowId}
+        </if>
+        <if test="mealType != null and mealType != ''">
+            AND meal_type = #{mealType}
+        </if>
+        <if test="menuDate != null">
+            AND menu_date = #{menuDate}
+        </if>
+    </delete>
+
+    <!-- 更新菜单状态 -->
+    <update id="updateMenuStatus">
+        UPDATE current_menu 
+        SET is_available = #{isAvailable}, 
+            updated_by = #{updatedBy},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id IN 
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">
+            #{id}
+        </foreach>
+    </update>
+
+</mapper>

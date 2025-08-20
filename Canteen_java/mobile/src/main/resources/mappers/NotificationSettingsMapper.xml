@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo03.mapper.NotificationSettingsMapper">
+
+    <!-- 通用查询映射结果 -->
+    <resultMap id="BaseResultMap" type="com.entity.system.NotificationSettings">
+        <id column="id" property="id" />
+        <result column="user_id" property="userId" />
+        <result column="order_status" property="orderStatus" />
+        <result column="promotion" property="promotion" />
+        <result column="system_message" property="systemMessage" />
+        <result column="review_reply" property="reviewReply" />
+        <result column="new_dish" property="newDish" />
+        <result column="balance_change" property="balanceChange" />
+        <result column="created_at" property="createdAt" />
+        <result column="updated_at" property="updatedAt" />
+    </resultMap>
+    
+    <!-- 通用查询结果列 -->
+    <sql id="Base_Column_List">
+        id, user_id, order_status, promotion, system_message, review_reply, new_dish, balance_change, created_at, updated_at
+    </sql>
+    
+    <!-- 根据用户ID查询通知设置 -->
+    <select id="selectByUserId" resultMap="BaseResultMap">
+        SELECT 
+        <include refid="Base_Column_List" />
+        FROM notification_settings
+        WHERE user_id = #{userId}
+    </select>
+    
+    <!-- 根据窗口ID查询通知设置 -->
+    <select id="selectByWindowId" resultMap="BaseResultMap">
+        SELECT 
+        <include refid="Base_Column_List" />
+        FROM notification_settings
+        WHERE user_id = #{windowId}
+    </select>
+    
+    <!-- 插入或更新通知设置 -->
+    <insert id="insertOrUpdateSettings" parameterType="com.entity.system.NotificationSettings">
+        INSERT INTO notification_settings (
+            user_id, order_status, promotion, system_message, review_reply, new_dish, balance_change, created_at, updated_at
+        ) VALUES (
+            #{userId}, #{orderStatus}, #{promotion}, #{systemMessage}, #{reviewReply}, #{newDish}, #{balanceChange}, 
+            NOW(), NOW()
+        ) ON DUPLICATE KEY UPDATE
+            order_status = #{orderStatus},
+            promotion = #{promotion},
+            system_message = #{systemMessage},
+            review_reply = #{reviewReply},
+            new_dish = #{newDish},
+            balance_change = #{balanceChange},
+            updated_at = NOW()
+    </insert>
+    
+    <!-- 默认设置的查询 -->
+    <select id="getDefaultSettings" resultMap="BaseResultMap">
+        SELECT 
+            1 as id,
+            #{userId} as user_id,
+            1 as order_status,
+            1 as promotion,
+            1 as system_message,
+            1 as review_reply,
+            1 as new_dish,
+            1 as balance_change,
+            NOW() as created_at,
+            NOW() as updated_at
+        FROM dual
+    </select>
+    
+</mapper> 

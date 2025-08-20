@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.StatisticsMapper">
+
+    <resultMap id="BaseResultMap" type="com.example.demo01.pojo.Statistics">
+            <id property="id" column="id" />
+            <result property="date" column="date" />
+            <result property="type" column="type" />
+            <result property="canteenId" column="canteen_id" />
+            <result property="windowId" column="window_id" />
+            <result property="totalOrders" column="total_orders" />
+            <result property="totalAmount" column="total_amount" />
+            <result property="totalUsers" column="total_users" />
+            <result property="newUsers" column="new_users" />
+            <result property="avgOrderAmount" column="avg_order_amount" />
+            <result property="popularDishes" column="popular_dishes" />
+            <result property="peakHours" column="peak_hours" />
+            <result property="userDistribution" column="user_distribution" />
+            <result property="ratingStats" column="rating_stats" />
+            <result property="createdAt" column="created_at" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id,date,type,canteen_id,window_id,total_orders,
+        total_amount,total_users,new_users,avg_order_amount,popular_dishes,
+        peak_hours,user_distribution,rating_stats,created_at
+    </sql>
+</mapper>

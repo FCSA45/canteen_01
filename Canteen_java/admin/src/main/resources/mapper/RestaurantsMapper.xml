@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.RestaurantsMapper">
+
+    <resultMap id="BaseResultMap" type="com.entity.canteen.Restaurants">
+        <id column="id" property="id" />
+        <result column="name" property="name" />
+        <result column="location" property="location" />
+        <result column="floors" property="floors" />
+        <result column="description" property="description" />
+        <result column="images" property="images" />
+        <result column="image_url" property="imageUrl" />
+        <result column="business_hours" property="businessHours" />
+        <result column="open_time" property="openTime" />
+        <result column="close_time" property="closeTime" />
+        <result column="capacity" property="capacity" />
+        <result column="phone" property="phone" />
+        <result column="manager_id" property="managerId" />
+        <result column="manager_name" property="managerName" />
+        <result column="status" property="status" />
+        <result column="sort" property="sort" />
+        <result column="deleted_at" property="deletedAt" />
+        <result column="created_at" property="createdAt" />
+        <result column="updated_at" property="updatedAt" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id,name,location,floors,description,images,image_url,business_hours,
+        open_time,close_time,capacity,phone,manager_id,manager_name,status,
+        sort,deleted_at,created_at,updated_at
+    </sql>
+
+    <!-- 查询所有营业中的餐厅 -->
+    <select id="selectAllOpen" resultMap="BaseResultMap">
+        SELECT *
+        FROM restaurants
+        WHERE status = 'open'
+        AND deleted_at IS NULL
+        ORDER BY sort ASC
+    </select>
+    
+    <!-- 根据位置查询餐厅 -->
+    <select id="selectByLocation" resultMap="BaseResultMap">
+        SELECT *
+        FROM restaurants
+        WHERE location LIKE CONCAT('%', #{location}, '%')
+        AND deleted_at IS NULL
+        ORDER BY sort ASC
+    </select>
+    
+    <!-- 获取餐厅详情，包含楼层和窗口数量 -->
+    <select id="selectDetailById" resultMap="BaseResultMap">
+        SELECT r.*,
+              (SELECT COUNT(*) FROM restaurant_floors WHERE restaurant_id = r.id AND deleted_at IS NULL) AS floor_count,
+              (SELECT COUNT(*) FROM windows WHERE restaurant_id = r.id AND deleted_at IS NULL) AS window_count
+        FROM restaurants r
+        WHERE r.id = #{id}
+        AND r.deleted_at IS NULL
+    </select>
+
+    <!-- 获取餐厅列表（供通知发布使用） -->
+    <select id="selectRestaurantsForNotification" resultType="Map">
+        SELECT 
+            id,
+            name,
+            location,
+            status
+        FROM restaurants
+        WHERE deleted_at IS NULL
+        AND status IN ('open', 'closed')
+        ORDER BY status DESC, sort ASC, name ASC
+    </select>
+
+</mapper>

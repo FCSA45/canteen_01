@@ -1,0 +1,374 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo03.mapper.StatsMapper">
+
+    <!-- 窗口统计实体映射 -->
+    <resultMap id="WindowStatisticsMap" type="com.example.demo03.entity.WindowStatistics">
+        <id column="id" property="id"/>
+        <result column="window_id" property="windowId"/>
+        <result column="restaurant_id" property="restaurantId"/>
+        <result column="stat_date" property="statDate"/>
+        <result column="stat_type" property="statType"/>
+        <result column="total_revenue" property="totalRevenue"/>
+        <result column="order_count" property="orderCount"/>
+        <result column="customer_count" property="customerCount"/>
+        <result column="completed_orders" property="completedOrders"/>
+        <result column="cancelled_orders" property="cancelledOrders"/>
+        <result column="avg_order_value" property="avgOrderValue"/>
+        <result column="completion_rate" property="completionRate"/>
+        <result column="peak_hour" property="peakHour"/>
+        <result column="popular_dishes" property="popularDishes"/>
+        <result column="payment_methods" property="paymentMethods"/>
+        <result column="order_types" property="orderTypes"/>
+        <result column="hourly_stats" property="hourlyStats"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <!-- 获取窗口日统计数据 -->
+    <select id="getWindowDailyStats" resultType="map">
+        SELECT 
+            COALESCE(ws.total_revenue, realtime.revenue, 0) as revenue,
+            COALESCE(ws.order_count, realtime.order_count, 0) as order_count,
+            COALESCE(ws.customer_count, realtime.customer_count, 0) as customer_count,
+            COALESCE(ws.avg_order_value, realtime.avg_order_value, 0) as average_order_value,
+            COALESCE(ws.completion_rate, realtime.completion_rate, 0) as completion_rate,
+            COALESCE(ws.peak_hour, '12:00-13:00') as peak_hour,
+            #{date} as date,
+            #{windowId} as window_id,
+            NOW() as update_time
+        FROM (SELECT 1) dummy
+        LEFT JOIN window_statistics ws ON ws.window_id = #{windowId} 
+            AND ws.stat_date = #{date} 
+            AND ws.stat_type = 'daily'
+        LEFT JOIN (
+            SELECT 
+                COUNT(*) as order_count,
+                COUNT(DISTINCT user_id) as customer_count,
+                SUM(CASE WHEN status = 'completed' THEN actual_amount ELSE 0 END) as revenue,
+                AVG(CASE WHEN status = 'completed' THEN actual_amount ELSE NULL END) as avg_order_value,
+                ROUND(
+                    (COUNT(CASE WHEN status = 'completed' THEN 1 END) * 100.0 / COUNT(*)), 2
+                ) as completion_rate
+            FROM orders 
+            WHERE window_id = #{windowId} 
+              AND DATE(created_at) = #{date}
+              AND deleted_at IS NULL
+        ) realtime ON 1=1
+    </select>
+
+    <!-- 获取窗口实时统计数据 -->
+    <select id="getWindowRealtimeStats" resultType="map">
+        SELECT 
+            window_id,
+            window_name,
+            restaurant_id,
+            restaurant_name,
+            today_revenue,
+            today_orders,
+            today_customers,
+            avg_order_value,
+            completion_rate,
+            current_queue,
+            avg_wait_time,
+            window_status,
+            last_update
+        FROM v_window_realtime_stats
+        WHERE window_id = #{windowId}
+    </select>
+
+    <!-- 获取窗口周期统计数据 -->
+    <select id="getWindowPeriodStats" resultType="map">
+        <choose>
+            <when test="statType == 'realtime'">
+                <!-- 实时计算统计 -->
+                SELECT 
+                    DATE(o.created_at) as stat_date,
+                    COUNT(*) as order_count,
+                    COUNT(DISTINCT o.user_id) as customer_count,
+                    SUM(CASE WHEN o.status = 'completed' THEN o.actual_amount ELSE 0 END) as total_revenue,
+                    AVG(CASE WHEN o.status = 'completed' THEN o.actual_amount ELSE NULL END) as avg_order_value,
+                    COUNT(CASE WHEN o.status = 'completed' THEN 1 END) as completed_orders,
+                    COUNT(CASE WHEN o.status = 'cancelled' THEN 1 END) as cancelled_orders,
+                    ROUND(
+                        (COUNT(CASE WHEN o.status = 'completed' THEN 1 END) * 100.0 / COUNT(*)), 2
+                    ) as completion_rate
+                FROM orders o
+                WHERE o.window_id = #{windowId}
+                  AND o.deleted_at IS NULL
+                  AND DATE(o.created_at) BETWEEN #{startDate} AND #{endDate}
+                GROUP BY DATE(o.created_at)
+                ORDER BY stat_date DESC
+            </when>
+            <otherwise>
+                <!-- 从统计表查询 -->
+                SELECT 
+                    stat_date,
+                    total_revenue,
+                    order_count,
+                    customer_count,
+                    completed_orders,
+                    cancelled_orders,
+                    avg_order_value,
+                    completion_rate,
+                    peak_hour
+                FROM window_statistics
+                WHERE window_id = #{windowId}
+                  AND stat_type = #{statType}
+                  AND stat_date BETWEEN #{startDate} AND #{endDate}
+                ORDER BY stat_date DESC
+            </otherwise>
+        </choose>
+    </select>
+
+    <!-- 获取窗口趋势数据 -->
+    <select id="getWindowTrendData" resultType="map">
+        SELECT 
+            window_id,
+            window_name,
+            stat_date,
+            daily_orders,
+            daily_customers,
+            daily_revenue,
+            avg_order_value,
+            completed_orders,
+            cancelled_orders,
+            completion_rate
+        FROM v_window_trend_stats
+        WHERE window_id = #{windowId}
+          AND stat_date >= DATE_SUB(CURDATE(), INTERVAL #{days} DAY)
+        ORDER BY stat_date DESC
+        LIMIT #{days}
+    </select>
+
+    <!-- 获取窗口订单状态统计 -->
+    <select id="getWindowOrderStatusStats" resultType="map">
+        SELECT 
+            COUNT(CASE WHEN status = 'pending_payment' THEN 1 END) as pending,
+            COUNT(CASE WHEN status IN ('paid', 'preparing') THEN 1 END) as processing,
+            COUNT(CASE WHEN status = 'completed' THEN 1 END) as completed,
+            COUNT(CASE WHEN status = 'cancelled' THEN 1 END) as cancelled,
+            COUNT(*) as total,
+            ROUND(
+                (COUNT(CASE WHEN status = 'completed' THEN 1 END) * 100.0 / COUNT(*)), 2
+            ) as completion_rate,
+            UNIX_TIMESTAMP(NOW()) * 1000 as update_time
+        FROM orders
+        WHERE window_id = #{windowId}
+          AND DATE(created_at) = #{date}
+          AND deleted_at IS NULL
+    </select>
+
+    <!-- 获取窗口热门菜品排行 -->
+    <select id="getWindowHotDishes" resultType="map">
+        SELECT 
+            d.id as dish_id,
+            d.name as dish_name,
+            d.price as dish_price,
+            d.image as dish_image,
+            COUNT(oi.id) as order_count,
+            SUM(oi.quantity) as total_quantity,
+            SUM(oi.subtotal) as total_amount,
+            AVG(oi.price) as avg_price
+        FROM dishes d
+        INNER JOIN order_items oi ON d.id = oi.dish_id
+        INNER JOIN orders o ON oi.order_id = o.id
+        WHERE o.window_id = #{windowId}
+          AND o.deleted_at IS NULL
+          AND o.status = 'completed'
+          <choose>
+              <when test="timeRange == 'today'">
+                  AND DATE(o.created_at) = CURDATE()
+              </when>
+              <when test="timeRange == 'week'">
+                  AND o.created_at >= DATE_SUB(CURDATE(), INTERVAL 7 DAY)
+              </when>
+              <when test="timeRange == 'month'">
+                  AND o.created_at >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
+              </when>
+          </choose>
+        GROUP BY d.id, d.name, d.price, d.image
+        ORDER BY total_quantity DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 获取窗口营业时段统计 -->
+    <select id="getWindowHourlyStats" resultType="map">
+        SELECT 
+            HOUR(created_at) as hour,
+            CONCAT(LPAD(HOUR(created_at), 2, '0'), ':00-', LPAD(HOUR(created_at) + 1, 2, '0'), ':00') as time_slot,
+            COUNT(*) as order_count,
+            COUNT(DISTINCT user_id) as customer_count,
+            SUM(CASE WHEN status = 'completed' THEN actual_amount ELSE 0 END) as revenue,
+            AVG(CASE WHEN status = 'completed' THEN actual_amount ELSE NULL END) as avg_order_value
+        FROM orders
+        WHERE window_id = #{windowId}
+          AND DATE(created_at) = #{date}
+          AND deleted_at IS NULL
+        GROUP BY HOUR(created_at)
+        ORDER BY hour
+    </select>
+
+    <!-- 获取窗口支付方式统计 -->
+    <select id="getWindowPaymentMethodStats" resultType="map">
+        SELECT 
+            p.method as payment_method,
+            COUNT(*) as order_count,
+            SUM(p.amount) as total_amount,
+            AVG(p.amount) as avg_amount,
+            ROUND((COUNT(*) * 100.0 / total_orders.total), 2) as percentage
+        FROM payments p
+        INNER JOIN orders o ON p.order_id = o.id
+        CROSS JOIN (
+            SELECT COUNT(*) as total 
+            FROM orders 
+            WHERE window_id = #{windowId}
+              AND DATE(created_at) BETWEEN #{startDate} AND #{endDate}
+              AND deleted_at IS NULL
+              AND payment_status = 'paid'
+        ) total_orders
+        WHERE o.window_id = #{windowId}
+          AND DATE(o.created_at) BETWEEN #{startDate} AND #{endDate}
+          AND o.deleted_at IS NULL
+          AND p.status = 'success'
+        GROUP BY p.method
+        ORDER BY total_amount DESC
+    </select>
+
+    <!-- 保存窗口统计数据 -->
+    <insert id="insertWindowStatistics" parameterType="com.example.demo03.entity.WindowStatistics">
+        INSERT INTO window_statistics (
+            window_id, restaurant_id, stat_date, stat_type, total_revenue, 
+            order_count, customer_count, completed_orders, cancelled_orders, 
+            avg_order_value, completion_rate, peak_hour, popular_dishes, 
+            payment_methods, order_types, hourly_stats
+        ) VALUES (
+            #{windowId}, #{restaurantId}, #{statDate}, #{statType}, #{totalRevenue},
+            #{orderCount}, #{customerCount}, #{completedOrders}, #{cancelledOrders},
+            #{avgOrderValue}, #{completionRate}, #{peakHour}, #{popularDishes},
+            #{paymentMethods}, #{orderTypes}, #{hourlyStats}
+        )
+    </insert>
+
+    <!-- 更新窗口统计数据 -->
+    <update id="updateWindowStatistics" parameterType="com.example.demo03.entity.WindowStatistics">
+        UPDATE window_statistics SET
+            total_revenue = #{totalRevenue},
+            order_count = #{orderCount},
+            customer_count = #{customerCount},
+            completed_orders = #{completedOrders},
+            cancelled_orders = #{cancelledOrders},
+            avg_order_value = #{avgOrderValue},
+            completion_rate = #{completionRate},
+            peak_hour = #{peakHour},
+            popular_dishes = #{popularDishes},
+            payment_methods = #{paymentMethods},
+            order_types = #{orderTypes},
+            hourly_stats = #{hourlyStats},
+            updated_at = NOW()
+        WHERE window_id = #{windowId} 
+          AND stat_date = #{statDate} 
+          AND stat_type = #{statType}
+    </update>
+
+    <!-- 根据窗口ID和日期查询统计记录 -->
+    <select id="getWindowStatisticsRecord" resultMap="WindowStatisticsMap">
+        SELECT * FROM window_statistics
+        WHERE window_id = #{windowId}
+          AND stat_date = #{statDate}
+          AND stat_type = #{statType}
+    </select>
+
+    <!-- 删除过期统计数据 -->
+    <delete id="deleteExpiredStatistics">
+        DELETE FROM window_statistics 
+        WHERE stat_date &lt; #{beforeDate}
+          AND stat_type = 'daily'
+    </delete>
+
+    <!-- 批量插入窗口统计数据 -->
+    <insert id="batchInsertWindowStatistics" parameterType="list">
+        INSERT INTO window_statistics (
+            window_id, restaurant_id, stat_date, stat_type, total_revenue, 
+            order_count, customer_count, completed_orders, cancelled_orders, 
+            avg_order_value, completion_rate, peak_hour
+        ) VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.windowId}, #{item.restaurantId}, #{item.statDate}, #{item.statType}, 
+             #{item.totalRevenue}, #{item.orderCount}, #{item.customerCount}, 
+             #{item.completedOrders}, #{item.cancelledOrders}, #{item.avgOrderValue}, 
+             #{item.completionRate}, #{item.peakHour})
+        </foreach>
+    </insert>
+
+    <!-- 获取窗口业务洞察数据 -->
+    <select id="getWindowBusinessInsights" resultType="map">
+        <choose>
+            <when test="analysisType == 'performance'">
+                <!-- 性能分析 -->
+                SELECT 
+                    'performance' as analysis_type,
+                    (
+                        SELECT JSON_ARRAYAGG(
+                            JSON_OBJECT(
+                                'metric', '营业额趋势',
+                                'value', CONCAT(
+                                    CASE 
+                                        WHEN current_revenue > last_revenue THEN '上升'
+                                        WHEN current_revenue &lt; last_revenue THEN '下降'
+                                        ELSE '持平'
+                                    END,
+                                    ' ',
+                                    ROUND(ABS((current_revenue - last_revenue) / last_revenue * 100), 1),
+                                    '%'
+                                ),
+                                'trend', CASE 
+                                    WHEN current_revenue > last_revenue THEN 'up'
+                                    WHEN current_revenue &lt; last_revenue THEN 'down'
+                                    ELSE 'stable'
+                                END
+                            )
+                        )
+                        FROM (
+                            SELECT 
+                                COALESCE(SUM(CASE WHEN DATE(created_at) = CURDATE() THEN actual_amount END), 0) as current_revenue,
+                                COALESCE(SUM(CASE WHEN DATE(created_at) = DATE_SUB(CURDATE(), INTERVAL 1 DAY) THEN actual_amount END), 0) as last_revenue
+                            FROM orders 
+                            WHERE window_id = #{windowId} 
+                              AND status = 'completed'
+                              AND created_at >= DATE_SUB(CURDATE(), INTERVAL 2 DAY)
+                        ) revenue_comparison
+                    ) as insights,
+                    UNIX_TIMESTAMP(NOW()) * 1000 as generate_time
+            </when>
+            <when test="analysisType == 'recommendation'">
+                <!-- 推荐建议 -->
+                SELECT 
+                    'recommendation' as analysis_type,
+                    JSON_ARRAY(
+                        JSON_OBJECT(
+                            'type', 'efficiency',
+                            'title', '提升服务效率建议',
+                            'content', '根据数据分析，建议在高峰时段增加服务人员',
+                            'priority', 'medium'
+                        ),
+                        JSON_OBJECT(
+                            'type', 'menu',
+                            'title', '菜品优化建议', 
+                            'content', '推荐主推热门菜品，提升整体营业额',
+                            'priority', 'high'
+                        )
+                    ) as recommendations,
+                    UNIX_TIMESTAMP(NOW()) * 1000 as generate_time
+            </when>
+            <otherwise>
+                <!-- 告警信息 -->
+                SELECT 
+                    'alert' as analysis_type,
+                    JSON_ARRAY() as alerts,
+                    UNIX_TIMESTAMP(NOW()) * 1000 as generate_time
+            </otherwise>
+        </choose>
+    </select>
+
+</mapper> 

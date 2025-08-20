@@ -1,0 +1,311 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.MenusMapper">
+
+    <!-- 基础结果映射 -->
+    <resultMap id="BaseResultMap" type="com.entity.menu.Menus">
+        <id column="id" property="id" />
+        <result column="restaurant_id" property="restaurantId" />
+        <result column="window_id" property="windowId" />
+        <result column="name" property="name" />
+        <result column="date" property="date" />
+        <result column="meal_type" property="mealType" />
+        <result column="dishes" property="dishes" />
+        <result column="total_dishes" property="totalDishes" />
+        <result column="avg_price" property="avgPrice" />
+        <result column="template_name" property="templateName" />
+        <result column="version" property="version" />
+        <result column="is_active" property="isActive" />
+        <result column="display_order" property="displayOrder" />
+        <result column="status" property="status" />
+        <result column="published_at" property="publishedAt" />
+        <result column="created_by" property="createdBy" />
+        <result column="created_at" property="createdAt" />
+        <result column="updated_at" property="updatedAt" />
+    </resultMap>
+
+    <!-- 根据日期查询菜单 -->
+    <select id="selectByDate" resultMap="BaseResultMap">
+        SELECT * FROM menus 
+        WHERE date = #{date}
+        ORDER BY restaurant_id, meal_type
+    </select>
+    
+    <!-- 根据窗口ID查询菜单 -->
+    <select id="selectByWindow" resultMap="BaseResultMap">
+        SELECT * FROM menus 
+        WHERE window_id = #{windowId}
+        ORDER BY date DESC, meal_type
+    </select>
+    
+    <!-- 根据餐厅ID查询菜单 -->
+    <select id="selectByCanteen" resultMap="BaseResultMap">
+        SELECT * FROM menus 
+        WHERE restaurant_id = #{canteenId}
+        ORDER BY date DESC, meal_type
+    </select>
+    
+    <!-- 根据日期和餐次查询菜单 -->
+    <select id="selectByDateAndMealType" resultMap="BaseResultMap">
+        SELECT * FROM menus 
+        WHERE date = #{date} AND meal_type = #{mealType}
+        ORDER BY restaurant_id
+    </select>
+    
+    <!-- 更新菜单状态 -->
+    <update id="updateStatus">
+        UPDATE menus
+        SET status = #{status},
+            published_at = CASE WHEN #{status} = 'published' THEN NOW() ELSE published_at END,
+            updated_at = NOW()
+        WHERE id = #{id}
+    </update>
+    
+    <!-- 根据窗口ID和日期查询菜单 -->
+    <select id="selectByWindowAndDate" resultMap="BaseResultMap">
+        SELECT * FROM menus 
+        WHERE window_id = #{windowId} AND date = #{date}
+        ORDER BY meal_type
+    </select>
+    
+    <!-- 批量插入菜单 -->
+    <insert id="batchInsert" parameterType="java.util.List">
+        INSERT INTO menus (
+            restaurant_id, window_id, name, date, meal_type, dishes, 
+            total_dishes, avg_price, status, created_by, created_at, updated_at
+        ) VALUES
+        <foreach collection="list" item="item" separator=",">
+            (
+                #{item.restaurantId}, #{item.windowId}, #{item.name}, #{item.date}, 
+                #{item.mealType}, #{item.dishes}, #{item.totalDishes}, #{item.avgPrice}, 
+                #{item.status}, #{item.createdBy}, NOW(), NOW()
+            )
+        </foreach>
+    </insert>
+    
+    <!-- 复制窗口菜单 -->
+    <insert id="copyWindowMenu">
+        INSERT INTO menus (
+            restaurant_id, window_id, name, date, meal_type, dishes, 
+            total_dishes, avg_price, status, created_by, created_at, updated_at
+        )
+        SELECT 
+            restaurant_id, #{targetWindowId}, name, #{date}, #{mealType}, dishes,
+            total_dishes, avg_price, 'draft', created_by, NOW(), NOW()
+        FROM menus 
+        WHERE window_id = #{sourceWindowId} 
+            AND date = #{date} 
+            AND meal_type = #{mealType}
+    </insert>
+    
+    <!-- 删除窗口菜单 -->
+    <delete id="deleteByWindowAndDate">
+        DELETE FROM menus 
+        WHERE window_id = #{windowId} AND date = #{date}
+    </delete>
+    
+    <!-- 获取所有窗口列表 -->
+    <select id="selectAllWindows" resultType="java.util.Map">
+        SELECT 
+            w.id,
+            w.name,
+            w.restaurant_id as restaurantId,
+            w.floor_id as floorId,
+            w.status,
+            w.capacity,
+            w.queue_count as queueCount,
+            r.name as restaurantName,
+            rf.name as floorName
+        FROM windows w
+        LEFT JOIN restaurants r ON w.restaurant_id = r.id
+        LEFT JOIN restaurant_floors rf ON w.floor_id = rf.id
+        WHERE w.deleted_at IS NULL
+        <if test="params.restaurantId != null">
+            AND w.restaurant_id = #{params.restaurantId}
+        </if>
+        <if test="params.floorId != null">
+            AND w.floor_id = #{params.floorId}
+        </if>
+        <if test="params.status != null">
+            AND w.status = #{params.status}
+        </if>
+        ORDER BY w.restaurant_id, w.floor_id, w.name
+    </select>
+    
+    <!-- 获取所有餐厅列表 -->
+    <select id="selectAllRestaurants" resultType="java.util.Map">
+        SELECT 
+            id,
+            name,
+            location,
+            status,
+            phone,
+            description,
+            business_hours as businessHours,
+            created_at as createdAt
+        FROM restaurants 
+        WHERE deleted_at IS NULL
+        ORDER BY name
+    </select>
+    
+    <!-- 根据ID获取餐厅详情 -->
+    <select id="selectRestaurantById" resultType="java.util.Map">
+        SELECT 
+            id,
+            name,
+            location,
+            status,
+            phone,
+            description,
+            business_hours as businessHours,
+            created_at as createdAt,
+            updated_at as updatedAt
+        FROM restaurants 
+        WHERE id = #{id} AND deleted_at IS NULL
+    </select>
+    
+    <!-- 根据ID获取窗口详情 -->
+    <select id="selectWindowById" resultType="java.util.Map">
+        SELECT 
+            w.id,
+            w.name,
+            w.restaurant_id as restaurantId,
+            w.floor_id as floorId,
+            w.status,
+            w.capacity,
+            w.queue_count as queueCount,
+            w.description,
+            w.created_at as createdAt,
+            w.updated_at as updatedAt,
+            r.name as restaurantName,
+            rf.name as floorName
+        FROM windows w
+        LEFT JOIN restaurants r ON w.restaurant_id = r.id
+        LEFT JOIN restaurant_floors rf ON w.floor_id = rf.id
+        WHERE w.id = #{id} AND w.deleted_at IS NULL
+    </select>
+    
+    <!-- 获取所有菜品列表 -->
+    <select id="selectAllDishes" resultType="java.util.Map">
+        SELECT 
+            d.id,
+            d.name,
+            d.description,
+            d.price,
+            d.category_id as categoryId,
+            d.image,
+            d.status,
+            d.stock,
+            d.sales_count as salesCount,
+            d.rating,
+            d.restaurant_id as restaurantId,
+            d.created_at as createdAt,
+            d.updated_at as updatedAt,
+            dc.name as categoryName,
+            r.name as restaurantName
+        FROM dishes d
+        LEFT JOIN dish_categories dc ON d.category_id = dc.id
+        LEFT JOIN restaurants r ON d.restaurant_id = r.id
+        WHERE d.deleted_at IS NULL
+            AND d.status = 'available'
+        ORDER BY d.restaurant_id, d.category_id, d.name
+    </select>
+    
+    <!-- 获取窗口菜品列表 -->
+    <select id="selectWindowDishes" resultType="java.util.Map">
+        SELECT 
+            d.id,
+            d.name,
+            d.description,
+            d.price,
+            d.category_id as categoryId,
+            d.image,
+            d.status,
+            d.stock,
+            d.sales_count as salesCount,
+            d.rating,
+            d.restaurant_id as restaurantId,
+            d.created_at as createdAt,
+            d.updated_at as updatedAt,
+            dc.name as categoryName,
+            r.name as restaurantName,
+            wd.sort as displayOrder
+        FROM dishes d
+        LEFT JOIN dish_categories dc ON d.category_id = dc.id
+        LEFT JOIN restaurants r ON d.restaurant_id = r.id
+        LEFT JOIN window_dishes wd ON d.id = wd.dish_id AND wd.window_id = #{windowId}
+        WHERE d.deleted_at IS NULL
+            AND d.status = 'available'
+        <if test="params.windowId != null">
+            AND wd.window_id = #{windowId}
+        </if>
+        <if test="params.categoryId != null">
+            AND d.category_id = #{params.categoryId}
+        </if>
+        <if test="params.restaurantId != null">
+            AND d.restaurant_id = #{params.restaurantId}
+        </if>
+        <if test="params.status != null">
+            AND d.status = #{params.status}
+        </if>
+        ORDER BY d.restaurant_id, d.category_id, COALESCE(wd.sort, 999), d.name
+    </select>
+    
+    <!-- 查询系统配置 -->
+    <select id="selectSystemConfigs" resultType="java.util.Map">
+        SELECT 
+            `key` as config_key,
+            `value` as config_value,
+            description,
+            type,
+            category,
+            created_at as createdAt,
+            updated_at as updatedAt
+        FROM system_configs 
+        WHERE category LIKE CONCAT('%', #{category}, '%')
+        ORDER BY `key`
+    </select>
+    
+    <!-- 查询订单高峰时段统计 -->
+    <select id="selectOrderPeakHours" resultType="java.util.Map">
+        SELECT 
+            HOUR(created_at) as hour,
+            COUNT(*) as order_count,
+            AVG(actual_amount) as avg_amount,
+            COUNT(DISTINCT user_id) as user_count
+        FROM orders 
+        WHERE created_at &gt;= DATE_SUB(NOW(), INTERVAL 30 DAY)
+            AND status IN ('paid', 'preparing', 'ready', 'completed')
+            AND deleted_at IS NULL
+        GROUP BY HOUR(created_at)
+        ORDER BY hour
+    </select>
+
+    <!-- 查询窗口的双模板菜单（最多2个菜单） -->
+    <select id="selectDualTemplateMenus" resultMap="BaseResultMap">
+        SELECT * FROM menus 
+        WHERE window_id = #{windowId} 
+            AND date = #{date} 
+            AND meal_type = #{mealType}
+        ORDER BY is_active DESC, display_order ASC, created_at DESC
+        LIMIT 2
+    </select>
+
+    <!-- 清理超过2个菜单的窗口，保留最新的2个 -->
+    <delete id="cleanupExcessMenus">
+        DELETE FROM menus 
+        WHERE window_id = #{windowId} 
+            AND date = #{date} 
+            AND meal_type = #{mealType}
+            AND id NOT IN (
+                SELECT * FROM (
+                    SELECT id FROM menus 
+                    WHERE window_id = #{windowId} 
+                        AND date = #{date} 
+                        AND meal_type = #{mealType}
+                    ORDER BY is_active DESC, display_order ASC, created_at DESC
+                    LIMIT 2
+                ) t
+            )
+    </delete>
+</mapper> 

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.MenuTemplateMapper">
+
+    <!-- 结果映射 -->
+    <resultMap id="BaseResultMap" type="com.entity.menu.MenuTemplates">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="name" property="name" jdbcType="VARCHAR"/>
+        <result column="description" property="description" jdbcType="VARCHAR"/>
+        <result column="meal_type" property="mealType" jdbcType="VARCHAR"/>
+        <result column="dishes" property="dishes" jdbcType="CLOB"/>
+        <result column="is_default" property="isDefault" jdbcType="BOOLEAN"/>
+        <result column="usage_count" property="usageCount" jdbcType="INTEGER"/>
+        <result column="created_by" property="createdBy" jdbcType="BIGINT"/>
+        <result column="created_at" property="createdAt" jdbcType="TIMESTAMP"/>
+        <result column="updated_at" property="updatedAt" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 基本查询字段 -->
+    <sql id="Base_Column_List">
+        id, name, description, meal_type, dishes, is_default, usage_count, 
+        created_by, created_at, updated_at
+    </sql>
+
+    <!-- 根据餐次类型获取模板 -->
+    <select id="selectByMealType" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM menu_templates
+        WHERE meal_type = #{mealType}
+        ORDER BY is_default DESC, usage_count DESC, created_at DESC
+    </select>
+
+    <!-- 增加使用次数 -->
+    <update id="incrementUsageCount">
+        UPDATE menu_templates 
+        SET usage_count = usage_count + 1, updated_at = NOW()
+        WHERE id = #{id}
+    </update>
+
+</mapper> 

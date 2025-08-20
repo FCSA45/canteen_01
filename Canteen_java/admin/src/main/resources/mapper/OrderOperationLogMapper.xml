@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.OrderOperationLogMapper">
+
+    <resultMap id="BaseResultMap" type="com.entity.order.OrderOperationLog">
+        <id property="id" column="id" />
+        <result property="orderId" column="order_id" />
+        <result property="operatorId" column="operator_id" />
+        <result property="operatorType" column="operator_type" />
+        <result property="operationType" column="operation_type" />
+        <result property="operationDesc" column="operation_desc" />
+        <result property="oldValue" column="old_value" />
+        <result property="newValue" column="new_value" />
+        <result property="remark" column="remark" />
+        <result property="ipAddress" column="ip_address" />
+        <result property="userAgent" column="user_agent" />
+        <result property="createdAt" column="created_at" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, order_id, operator_id, operator_type, operation_type, operation_desc,
+        old_value, new_value, remark, ip_address, user_agent, created_at
+    </sql>
+
+    <!-- 获取订单操作日志列表 -->
+    <select id="selectOrderOperationLogs" resultType="java.util.Map">
+        SELECT 
+            ool.id,
+            ool.operation_type,
+            ool.operation_desc,
+            ool.old_value,
+            ool.new_value,
+            ool.remark,
+            ool.created_at,
+            ool.operator_type,
+            CASE 
+                WHEN ool.operator_type = 'admin' THEN au.real_name
+                WHEN ool.operator_type = 'window_staff' THEN wsu.real_name
+                ELSE '系统'
+            END as operator_name
+        FROM order_operation_logs ool
+        LEFT JOIN admin_users au ON ool.operator_id = au.id AND ool.operator_type = 'admin'
+        LEFT JOIN window_staff_users wsu ON ool.operator_id = wsu.id AND ool.operator_type = 'window_staff'
+        WHERE ool.order_id = #{orderId}
+        ORDER BY ool.created_at DESC
+    </select>
+
+    <!-- 批量插入操作日志 -->
+    <insert id="batchInsertLogs">
+        INSERT INTO order_operation_logs (
+            order_id, operator_id, operator_type, operation_type, operation_desc,
+            old_value, new_value, remark, ip_address, user_agent, created_at
+        ) VALUES
+        <foreach collection="logs" item="log" separator=",">
+            (
+                #{log.orderId}, #{log.operatorId}, #{log.operatorType}, 
+                #{log.operationType}, #{log.operationDesc}, #{log.oldValue},
+                #{log.newValue}, #{log.remark}, #{log.ipAddress}, 
+                #{log.userAgent}, #{log.createdAt}
+            )
+        </foreach>
+    </insert>
+
+    <!-- 获取操作员的操作统计 -->
+    <select id="getOperatorStats" resultType="java.util.Map">
+        SELECT 
+            COUNT(*) as total_operations,
+            COUNT(CASE WHEN operation_type = 'status_update' THEN 1 END) as status_updates,
+            COUNT(CASE WHEN operation_type = 'cancel' THEN 1 END) as cancellations,
+            COUNT(CASE WHEN operation_type = 'refund' THEN 1 END) as refunds,
+            COUNT(CASE WHEN operation_type = 'note_add' THEN 1 END) as note_additions,
+            COUNT(CASE WHEN operation_type = 'priority_update' THEN 1 END) as priority_updates,
+            DATE(MIN(created_at)) as first_operation_date,
+            DATE(MAX(created_at)) as last_operation_date
+        FROM order_operation_logs
+        WHERE operator_id = #{operatorId} 
+          AND operator_type = #{operatorType}
+        <if test="startDate != null">
+            AND DATE(created_at) &gt;= #{startDate}
+        </if>
+        <if test="endDate != null">
+            AND DATE(created_at) &lt;= #{endDate}
+        </if>
+    </select>
+
+    <!-- 获取操作类型统计 -->
+    <select id="getOperationTypeStats" resultType="java.util.Map">
+        SELECT 
+            operation_type,
+            COUNT(*) as count,
+            ROUND(COUNT(*) * 100.0 / (
+                SELECT COUNT(*) FROM order_operation_logs 
+                WHERE 1=1
+                <if test="startDate != null">
+                    AND DATE(created_at) &gt;= #{startDate}
+                </if>
+                <if test="endDate != null">
+                    AND DATE(created_at) &lt;= #{endDate}
+                </if>
+            ), 2) as percentage
+        FROM order_operation_logs
+        WHERE 1=1
+        <if test="startDate != null">
+            AND DATE(created_at) &gt;= #{startDate}
+        </if>
+        <if test="endDate != null">
+            AND DATE(created_at) &lt;= #{endDate}
+        </if>
+        GROUP BY operation_type
+        ORDER BY count DESC
+    </select>
+
+</mapper>

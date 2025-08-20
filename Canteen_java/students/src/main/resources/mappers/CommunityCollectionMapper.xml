@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo02.mapper.CommunityCollectionMapper">
+
+    <!-- Result Map -->
+    <resultMap id="BaseResultMap" type="com.entity.community.CommunityCollection">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="user_id" property="userId" jdbcType="BIGINT"/>
+        <result column="post_id" property="postId" jdbcType="BIGINT"/>
+        <result column="folder_name" property="folderName" jdbcType="VARCHAR"/>
+        <result column="status" property="status" jdbcType="BOOLEAN"/>
+        <result column="created_at" property="createdAt" jdbcType="TIMESTAMP"/>
+        <result column="updated_at" property="updatedAt" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- Base Columns -->
+    <sql id="Base_Column_List">
+    id, user_id, post_id, folder_name, status, created_at, updated_at
+    </sql>
+
+    <!-- Select collection by user and post -->
+    <select id="selectByUserAndPost" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+    FROM community_collections
+        WHERE user_id = #{userId} AND post_id = #{postId}
+        LIMIT 1
+    </select>
+
+    <!-- Select collections by user -->
+    <select id="selectByUser" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+    FROM community_collections
+    WHERE user_id = #{userId} AND status = true
+        ORDER BY created_at DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <!-- Select collections by post -->
+    <select id="selectByPost" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+    FROM community_collections
+    WHERE post_id = #{postId} AND status = true
+        ORDER BY created_at DESC
+    </select>
+
+    <!-- Insert collection -->
+    <insert id="insert" parameterType="com.entity.community.CommunityCollection" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO community_collections (user_id, post_id, folder_name, status, created_at, updated_at)
+        VALUES (#{userId}, #{postId}, #{folderName}, #{status}, NOW(), NOW())
+    </insert>
+
+    <!-- Update collection -->
+    <update id="updateById" parameterType="com.entity.community.CommunityCollection">
+        UPDATE community_collections
+        SET folder_name = #{et.folderName},
+            status = #{et.status},
+            updated_at = NOW()
+        WHERE id = #{et.id}
+    </update>
+
+    <!-- Toggle collection status -->
+    <update id="toggleCollection">
+        UPDATE community_collections
+        SET status = NOT status,
+            updated_at = NOW()
+        WHERE user_id = #{userId} AND post_id = #{postId}
+    </update>
+
+    <!-- Delete collection -->
+    <delete id="deleteById" parameterType="java.lang.Long">
+    DELETE FROM community_collections WHERE id = #{id}
+    </delete>
+
+    <!-- Count collections by user -->
+    <select id="countByUser" parameterType="java.lang.Long" resultType="java.lang.Long">
+    SELECT COUNT(*) FROM community_collections
+    WHERE user_id = #{userId} AND status = true
+    </select>
+
+    <!-- Count collections by post -->
+    <select id="countByPost" parameterType="java.lang.Long" resultType="java.lang.Long">
+    SELECT COUNT(*) FROM community_collections
+    WHERE post_id = #{postId} AND status = true
+    </select>
+
+    <!-- Check if user collected post -->
+    <select id="isCollectedByUser" resultType="java.lang.Boolean">
+        SELECT COUNT(*) > 0 FROM community_collections
+        WHERE user_id = #{userId} AND post_id = #{postId} AND status = true
+    </select>
+
+    <!-- Custom queries used by service impl -->
+    <select id="selectUserCollection" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM community_collections
+        WHERE user_id = #{userId} AND post_id = #{postId}
+        LIMIT 1
+    </select>
+
+    <select id="selectUserCollectedPosts" resultType="java.lang.Object">
+        SELECT p.* FROM community_posts p
+        INNER JOIN community_collections c ON p.id = c.post_id
+        WHERE c.user_id = #{userId} AND c.status = true AND p.status = 'published'
+        ORDER BY c.created_at DESC
+    </select>
+
+    <select id="countCollections" resultType="java.lang.Integer">
+        SELECT COUNT(*) FROM community_collections WHERE post_id = #{postId} AND status = true
+    </select>
+
+    <select id="selectUserFolders" resultType="java.lang.Object">
+        SELECT DISTINCT folder_name FROM community_collections WHERE user_id = #{userId}
+    </select>
+
+    <!-- Batch check collection status -->
+    <select id="selectBatchCollectionStatus" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM community_collections
+        WHERE user_id = #{userId}
+          AND status = true
+          AND post_id IN
+        <foreach item="pid" collection="postIds" open="(" separator="," close=")">
+            #{pid}
+        </foreach>
+    </select>
+
+</mapper>

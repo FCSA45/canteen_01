@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.SensitiveWordsMapper">
+
+    <!-- 敏感词结果映射 -->
+    <resultMap id="BaseResultMap" type="com.example.demo01.pojo.SensitiveWords">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="word" property="word" jdbcType="VARCHAR"/>
+        <result column="type" property="type" jdbcType="VARCHAR"/>
+        <result column="severity" property="severity" jdbcType="INTEGER"/>
+        <result column="action" property="action" jdbcType="VARCHAR"/>
+        <result column="replacement" property="replacement" jdbcType="VARCHAR"/>
+        <result column="status" property="status" jdbcType="INTEGER"/>
+        <result column="created_by" property="createdBy" jdbcType="BIGINT"/>
+        <result column="created_at" property="createdAt" jdbcType="TIMESTAMP"/>
+        <result column="updated_at" property="updatedAt" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 分页查询敏感词列表 -->
+    <select id="selectSensitiveWordsPage" resultMap="BaseResultMap">
+        SELECT * FROM sensitive_words
+        <where>
+            <if test="params.word != null and params.word != ''">
+                AND word LIKE CONCAT('%', #{params.word}, '%')
+            </if>
+            <if test="params.type != null and params.type != ''">
+                AND type = #{params.type}
+            </if>
+            <if test="params.severity != null">
+                AND severity = #{params.severity}
+            </if>
+            <if test="params.action != null and params.action != ''">
+                AND action = #{params.action}
+            </if>
+            <if test="params.status != null">
+                AND status = #{params.status}
+            </if>
+            <if test="params.createdBy != null">
+                AND created_by = #{params.createdBy}
+            </if>
+            <if test="params.dateStart != null and params.dateStart != ''">
+                AND DATE(created_at) &gt;= #{params.dateStart}
+            </if>
+            <if test="params.dateEnd != null and params.dateEnd != ''">
+                AND DATE(created_at) &lt;= #{params.dateEnd}
+            </if>
+        </where>
+        ORDER BY 
+        <choose>
+            <when test="params.orderBy != null and params.orderBy != ''">
+                ${params.orderBy}
+                <if test="params.orderDirection != null and params.orderDirection != ''">
+                    ${params.orderDirection}
+                </if>
+            </when>
+            <otherwise>
+                created_at DESC
+            </otherwise>
+        </choose>
+    </select>
+
+    <!-- 根据词汇查询敏感词 -->
+    <select id="selectByWord" resultMap="BaseResultMap">
+        SELECT * FROM sensitive_words WHERE word = #{word} LIMIT 1
+    </select>
+
+    <!-- 查询启用的敏感词列表 -->
+    <select id="selectEnabledWords" resultMap="BaseResultMap">
+        SELECT * FROM sensitive_words WHERE status = 1 ORDER BY severity DESC, created_at DESC
+    </select>
+
+    <!-- 根据类型查询敏感词列表 -->
+    <select id="selectByType" resultMap="BaseResultMap">
+        SELECT * FROM sensitive_words 
+        WHERE type = #{type}
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+        ORDER BY severity DESC, created_at DESC
+    </select>
+
+    <!-- 批量插入敏感词 -->
+    <insert id="batchInsert" parameterType="java.util.List">
+        INSERT INTO sensitive_words (word, type, severity, action, replacement, status, created_by, created_at, updated_at)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.word}, #{item.type}, #{item.severity}, #{item.action}, #{item.replacement}, 
+             #{item.status}, #{item.createdBy}, #{item.createdAt}, #{item.updatedAt})
+        </foreach>
+    </insert>
+
+    <!-- 批量删除敏感词 -->
+    <delete id="batchDeleteByIds">
+        DELETE FROM sensitive_words WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+    <!-- 批量更新状态 -->
+    <update id="batchUpdateStatus">
+        UPDATE sensitive_words 
+        SET status = #{status}, updated_at = #{updateTime}
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <!-- 检查敏感词是否存在 -->
+    <select id="checkWordExists" resultType="java.lang.Boolean">
+        SELECT COUNT(*) > 0 FROM sensitive_words 
+        WHERE word = #{word}
+        <if test="excludeId != null">
+            AND id != #{excludeId}
+        </if>
+    </select>
+
+    <!-- 统计敏感词数量 -->
+    <select id="selectStatistics" resultType="java.util.Map">
+        SELECT 
+            COUNT(*) as totalCount,
+            COUNT(CASE WHEN status = 1 THEN 1 END) as activeCount,
+            COUNT(CASE WHEN type = 'general' THEN 1 END) as generalCount,
+            COUNT(CASE WHEN type = 'profanity' THEN 1 END) as profanityCount,
+            COUNT(CASE WHEN type = 'spam' THEN 1 END) as spamCount,
+            COUNT(CASE WHEN severity = 1 THEN 1 END) as mildCount,
+            COUNT(CASE WHEN severity = 2 THEN 1 END) as moderateCount,
+            COUNT(CASE WHEN severity = 3 THEN 1 END) as severeCount
+        FROM sensitive_words
+        <where>
+            <if test="params.dateStart != null and params.dateStart != ''">
+                AND DATE(created_at) &gt;= #{params.dateStart}
+            </if>
+            <if test="params.dateEnd != null and params.dateEnd != ''">
+                AND DATE(created_at) &lt;= #{params.dateEnd}
+            </if>
+            <if test="params.status != null">
+                AND status = #{params.status}
+            </if>
+        </where>
+    </select>
+
+    <!-- 查询敏感词统计信息 -->
+    <select id="selectWordStatistics" resultType="java.util.Map">
+        SELECT 
+            'total' as type, COUNT(*) as count
+        FROM sensitive_words
+        UNION ALL
+        SELECT 
+            'active' as type, COUNT(*) as count
+        FROM sensitive_words WHERE status = 1
+        UNION ALL
+        SELECT 
+            type, COUNT(*) as count
+        FROM sensitive_words 
+        GROUP BY type
+    </select>
+
+    <!-- 根据严重程度查询敏感词数量 -->
+    <select id="countBySeverity" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM sensitive_words WHERE severity = #{severity}
+    </select>
+
+    <!-- 查询今日新增敏感词数量 -->
+    <select id="countTodayAdded" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM sensitive_words WHERE DATE(created_at) = #{date}
+    </select>
+
+    <!-- 根据关键词搜索敏感词 -->
+    <select id="searchByKeyword" resultMap="BaseResultMap">
+        SELECT * FROM sensitive_words 
+        WHERE word LIKE CONCAT('%', #{keyword}, '%')
+        OR replacement LIKE CONCAT('%', #{keyword}, '%')
+        ORDER BY 
+            CASE WHEN word = #{keyword} THEN 1 ELSE 2 END,
+            LENGTH(word),
+            created_at DESC
+        <if test="limit != null and limit > 0">
+            LIMIT #{limit}
+        </if>
+    </select>
+
+    <!-- 查询相似敏感词 -->
+    <select id="findSimilarWords" resultMap="BaseResultMap">
+        SELECT * FROM sensitive_words 
+        WHERE word LIKE CONCAT('%', #{word}, '%')
+        AND word != #{word}
+        ORDER BY 
+            ABS(LENGTH(word) - LENGTH(#{word})),
+            word
+        <if test="limit != null and limit > 0">
+            LIMIT #{limit}
+        </if>
+    </select>
+
+    <!-- 更新敏感词使用次数 -->
+    <update id="incrementUsageCount">
+        UPDATE sensitive_words 
+        SET updated_at = NOW()
+        WHERE id = #{wordId}
+    </update>
+
+    <!-- 软删除敏感词 -->
+    <update id="softDeleteByIds">
+        UPDATE sensitive_words 
+        SET status = 0, updated_at = #{updateTime}
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <!-- 恢复软删除的敏感词 -->
+    <update id="restoreByIds">
+        UPDATE sensitive_words 
+        SET status = 1, updated_at = #{updateTime}
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+</mapper> 

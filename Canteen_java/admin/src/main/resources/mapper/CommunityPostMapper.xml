@@ -1,0 +1,235 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.demo01.mapper.CommunityPostMapper">
+
+    <!-- 分页查询帖子列表（包含用户信息） -->
+    <select id="selectPostsPageWithUser" resultType="java.util.Map">
+        SELECT 
+            p.id,
+            p.user_id,
+            p.identity_type,
+            p.community_profile_id,
+            p.category_id,
+            p.title,
+            p.content,
+            p.content_type,
+            p.images,
+            p.videos,
+            p.attachments,
+            p.tags,
+            p.restaurant_id,
+            p.dish_id,
+            p.window_id,
+            p.location,
+            p.view_count,
+            p.like_count,
+            p.comment_count,
+            p.share_count,
+            p.collect_count,
+            p.is_top,
+            p.is_hot,
+            p.is_essence,
+            p.is_anonymous,
+            p.allow_comment,
+            p.status,
+            p.audit_status,
+            p.audit_reason,
+            p.audited_by,
+            p.audited_at,
+            p.last_comment_at,
+            p.created_at,
+            p.updated_at,
+            u.username as user_name,
+            u.avatar as user_avatar,
+            u.phone as user_phone,
+            COALESCE(cp.community_nickname, u.username) as author_name,
+            COALESCE(cp.community_avatar, u.avatar) as author_avatar,
+            cc.name as category_name,
+            r.name as restaurant_name,
+            au.username as audited_by_name
+        FROM community_posts p
+        LEFT JOIN campus_users u ON p.user_id = u.id
+        LEFT JOIN community_user_profiles cp ON p.community_profile_id = cp.id
+        LEFT JOIN community_categories cc ON p.category_id = cc.id
+        LEFT JOIN restaurants r ON p.restaurant_id = r.id
+        LEFT JOIN admin_users au ON p.audited_by = au.id
+        <where>
+            <if test="params.keyword != null and params.keyword != ''">
+                AND (p.title LIKE CONCAT('%', #{params.keyword}, '%') 
+                     OR p.content LIKE CONCAT('%', #{params.keyword}, '%'))
+            </if>
+            <if test="params.status != null and params.status != ''">
+                AND p.status = #{params.status}
+            </if>
+            <if test="params.auditStatus != null and params.auditStatus != ''">
+                AND p.audit_status = #{params.auditStatus}
+            </if>
+            <if test="params.categoryId != null">
+                AND p.category_id = #{params.categoryId}
+            </if>
+            <if test="params.userId != null">
+                AND p.user_id = #{params.userId}
+            </if>
+            <if test="params.restaurantId != null">
+                AND p.restaurant_id = #{params.restaurantId}
+            </if>
+            <if test="params.isTop != null">
+                AND p.is_top = #{params.isTop}
+            </if>
+            <if test="params.isHot != null">
+                AND p.is_hot = #{params.isHot}
+            </if>
+            <if test="params.isEssence != null">
+                AND p.is_essence = #{params.isEssence}
+            </if>
+            <if test="params.startTime != null and params.startTime != ''">
+                AND p.created_at >= #{params.startTime}
+            </if>
+            <if test="params.endTime != null and params.endTime != ''">
+                AND p.created_at &lt;= #{params.endTime}
+            </if>
+        </where>
+        ORDER BY 
+        <choose>
+            <when test="params.orderBy == 'view_count'">p.view_count DESC</when>
+            <when test="params.orderBy == 'like_count'">p.like_count DESC</when>
+            <when test="params.orderBy == 'comment_count'">p.comment_count DESC</when>
+            <when test="params.orderBy == 'created_at_asc'">p.created_at ASC</when>
+            <otherwise>p.created_at DESC</otherwise>
+        </choose>
+    </select>
+
+    <!-- 查询帖子详情（包含用户信息） -->
+    <select id="selectPostDetailWithUser" resultType="java.util.Map">
+        SELECT 
+            p.*,
+            u.username as user_name,
+            u.avatar as user_avatar,
+            u.phone as user_phone,
+            u.email as user_email,
+            COALESCE(cp.community_nickname, u.username) as author_name,
+            COALESCE(cp.community_avatar, u.avatar) as author_avatar,
+            cp.bio as author_bio,
+            cc.name as category_name,
+            r.name as restaurant_name,
+            au.username as audited_by_name
+        FROM community_posts p
+        LEFT JOIN campus_users u ON p.user_id = u.id
+        LEFT JOIN community_user_profiles cp ON p.community_profile_id = cp.id
+        LEFT JOIN community_categories cc ON p.category_id = cc.id
+        LEFT JOIN restaurants r ON p.restaurant_id = r.id
+        LEFT JOIN admin_users au ON p.audited_by = au.id
+        WHERE p.id = #{postId}
+    </select>
+
+    <!-- 根据用户ID查询帖子列表 -->
+    <select id="selectPostsByUserId" resultType="java.util.Map">
+        SELECT 
+            p.id,
+            p.title,
+            p.content,
+            p.status,
+            p.audit_status,
+            p.view_count,
+            p.like_count,
+            p.comment_count,
+            p.created_at,
+            cc.name as category_name
+        FROM community_posts p
+        LEFT JOIN community_categories cc ON p.category_id = cc.id
+        WHERE p.user_id = #{userId}
+        ORDER BY p.created_at DESC
+    </select>
+
+    <!-- 查询待审核帖子列表 -->
+    <select id="selectPendingPosts" resultType="java.util.Map">
+        SELECT 
+            p.id,
+            p.user_id,
+            p.title,
+            p.content,
+            p.status,
+            p.audit_status,
+            p.created_at,
+            u.username as user_name,
+            COALESCE(cp.community_nickname, u.username) as author_name,
+            cc.name as category_name
+        FROM community_posts p
+        LEFT JOIN campus_users u ON p.user_id = u.id
+        LEFT JOIN community_user_profiles cp ON p.community_profile_id = cp.id
+        LEFT JOIN community_categories cc ON p.category_id = cc.id
+        WHERE p.audit_status = 'pending'
+        <if test="params.keyword != null and params.keyword != ''">
+            AND (p.title LIKE CONCAT('%', #{params.keyword}, '%') 
+                 OR p.content LIKE CONCAT('%', #{params.keyword}, '%'))
+        </if>
+        ORDER BY p.created_at ASC
+    </select>
+
+    <!-- 统计帖子数量按状态 -->
+    <select id="countPostsByStatus" resultType="java.util.Map">
+        SELECT 
+            status,
+            audit_status,
+            COUNT(*) as count
+        FROM community_posts
+        GROUP BY status, audit_status
+    </select>
+
+    <!-- 统计帖子数量按分类 -->
+    <select id="countPostsByCategory" resultType="java.util.Map">
+        SELECT 
+            cc.id as category_id,
+            cc.name as category_name,
+            COUNT(p.id) as count
+        FROM community_categories cc
+        LEFT JOIN community_posts p ON cc.id = p.category_id AND p.status = 'published'
+        GROUP BY cc.id, cc.name
+        ORDER BY count DESC
+    </select>
+
+    <!-- 查询热门帖子 -->
+    <select id="selectHotPosts" resultType="java.util.Map">
+        SELECT 
+            p.id,
+            p.title,
+            p.view_count,
+            p.like_count,
+            p.comment_count,
+            p.created_at,
+            u.username as user_name,
+            COALESCE(cp.community_nickname, u.username) as author_name
+        FROM community_posts p
+        LEFT JOIN campus_users u ON p.user_id = u.id
+        LEFT JOIN community_user_profiles cp ON p.community_profile_id = cp.id
+        WHERE p.status = 'published' AND p.audit_status = 'approved'
+        ORDER BY (p.view_count + p.like_count * 3 + p.comment_count * 2) DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 批量更新帖子状态 -->
+    <update id="batchUpdateStatus">
+        UPDATE community_posts 
+        SET status = #{status},
+            updated_at = NOW()
+        WHERE id IN 
+        <foreach item="id" collection="postIds" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <!-- 批量更新审核状态 -->
+    <update id="batchUpdateAuditStatus">
+        UPDATE community_posts 
+        SET audit_status = #{auditStatus},
+            audit_reason = #{auditReason},
+            audited_by = #{adminId},
+            audited_at = NOW(),
+            updated_at = NOW()
+        WHERE id IN 
+        <foreach item="id" collection="postIds" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+</mapper> 
